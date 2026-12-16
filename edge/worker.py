@@ -327,8 +327,9 @@ class EdgeNode:
             w.stop_flag.set()
 
 
-SIM_CAMERAS = [("CAM-G-ENTRY", "entry"), ("CAM-G-GROCERY", "grocery"), ("CAM-1-APPAREL", "apparel"),
-               ("CAM-1-ELECTRO", "electronics"), ("CAM-G-BILLING", "billing")]
+SIM_CAMERAS = [("CAM-M-CORRIDOR", "corridor"), ("CAM-G-ENTRY", "entry"), ("CAM-G-GROCERY", "grocery"),
+               ("CAM-G-DAIRY", "dairy"), ("CAM-1-APPAREL", "apparel"), ("CAM-1-ELECTRO", "electronics"),
+               ("CAM-G-BILLING", "billing")]
 
 
 def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAULT_MODEL, pose_weights=None,

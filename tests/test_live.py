@@ -104,3 +104,60 @@ def test_managed_postgres_urls_get_the_psycopg_driver():
     assert _db_url("postgres://u:p@h:5432/d") == "postgresql+psycopg://u:p@h:5432/d"
     assert _db_url("postgresql://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
     assert _db_url("sqlite:///x.db") == "sqlite:///x.db"
+
+
+def test_motion_tracks_for_the_3d_view(api):
+    """Simulated cameras publish each shopper's motion once; the staff app draws them in 3D from it."""
+    import time
+
+    from edge.sim import LEAD_S, MOTION_FPS, SimCamera, SimDirector
+    from server.live import add_motion_routes
+
+    cam = SimCamera("CAM-1-ELECTRO", "electronics", seed=1)
+    d = SimDirector([cam], seed=3, ambient=False)
+    desc = d.scenario("conceal", "C-9")
+    add_motion_routes(api.app, d)
+    h = login(api)
+    assert api.get("/api/cameras/CAM-1-ELECTRO/motion").status_code == 401
+    assert api.get("/api/cameras/NOPE/motion", headers=h).status_code == 404
+    now = time.time()
+    r = api.get(f"/api/cameras/CAM-1-ELECTRO/motion?from={now}&to={now + 60}", headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["kind"] == "electronics" and abs(body["now"] - now) < 5
+    (a,) = body["actors"]
+    assert a["id"] == desc["track_id"] and a["t0"] >= now + LEAD_S - 1     # scheduled ahead: no pop-in
+    assert len(a["frames"]) >= (a["t1"] - a["t0"]) * MOTION_FPS
+    assert all(len(f) == 9 for f in a["frames"])
+    assert a["items"] and a["items"][0][3]                                   # the product it picks up
+    # samples are the same body the camera worker classifies
+    from edge.synth import Body
+    act = cam.actors[0]
+    i = 40
+    st = act.state(act.start + i / MOTION_FPS)
+    assert a["frames"][i][:2] == [round(float(st[0][0]), 1), round(float(st[0][1]), 1)]
+    assert isinstance(act.body, Body)
+    # a caller that already has the samples gets the actor without them
+    r = api.get(f"/api/cameras/CAM-1-ELECTRO/motion?from={now}&to={now + 60}&have={a['key']}", headers=h)
+    assert "frames" not in r.json()["actors"][0]
+
+
+def test_journeys_follow_one_shopper_across_every_camera():
+    from edge.sim import SimCamera, SimDirector
+    from edge.worker import SIM_CAMERAS
+
+    cams = [SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)]
+    d = SimDirector(cams, seed=5)
+    d.journeys = True
+    j = d.journey(1000.0)
+    kinds = [d.cams[c].kind for c, _, _ in j["path"]]
+    assert kinds[:2] == ["corridor", "entry"] and kinds[-3:] == ["billing", "entry", "corridor"]
+    assert 1 <= len(set(kinds) & {"grocery", "dairy", "apparel", "electronics"}) <= 2
+    assert all(a[2] <= b[1] for a, b in zip(j["path"], j["path"][1:]))          # one camera at a time
+    for code, t0, t1 in j["path"]:                                               # same person id everywhere
+        assert any(a.track_id == j["track_id"] and abs(a.start - t0) < 0.01 for a in d.cams[code].actors)
+    s = d.scenario("conceal", "C-5", start=2000.0)
+    path = d.journey_log[-1]["path"]
+    assert d.journey_log[-1]["customer_code"] == "C-5" and d.cams[path[0][0]].kind == "corridor"
+    assert s["camera"] in [c for c, _, _ in path]
+    assert s["scenario"] == "conceal" and s["expect_alert"]

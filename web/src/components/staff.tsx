@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ago, BEHAVIOR_LABEL, clock, confidenceWord, RESOLUTION_LABEL, STATUS_LABEL, where } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import type { ReplayFeed } from "@/lib/sim3d/feed";
 import type { AlertLang, Camera, Incident, Terminal } from "@/lib/types";
 
-import { LiveFrame } from "./LiveFrame";
+import { Camera3D, LiveFrame } from "./LiveFrame";
 import { ArrowRightIcon, CctvIcon, LockIcon, SkeletonFigure, UnlockIcon } from "./icons";
 import { Alert, Button, Chip, HatchTile, Input, Label, Spinner, StatusDot, Textarea } from "./ui";
 
@@ -177,10 +178,49 @@ export function ConfirmDialog({ open, ...rest }: ConfirmProps) {
   return open ? <ConfirmBody {...rest} /> : null;
 }
 
-/** The 10-second clip, or a hatched tile that says why there is none. */
+/**
+ * The moment of the alert re-drawn in 3D from the simulated camera's motion (kept 30 minutes on the server),
+ * looped, with the incident's person outlined. Renders nothing for real cameras or older alerts.
+ */
+function Replay3D({ inc, onReady }: { inc: Incident; onReady: (ok: boolean) => void }) {
+  const { backend } = useSession();
+  const [feed, setFeed] = useState<ReplayFeed | null>(null);
+  const code = inc.camera?.code;
+  useEffect(() => {
+    if (!backend?.motion || !code) return onReady(false);
+    let alive = true;
+    const t = Date.parse(inc.event_at) / 1000;
+    const pre = inc.clip?.pre_event_s ?? 5;
+    const post = inc.clip?.post_event_s ?? 5;
+    import("@/lib/sim3d/feed")
+      .then(async ({ ReplayFeed }) => {
+        const f = new ReplayFeed(t - pre, t + post);
+        f.focus = inc.track_id ?? null;
+        const ok = await f.load(code, backend.motion!.bind(backend));
+        if (!alive) return;
+        if (ok) setFeed(f);
+        onReady(ok);
+      })
+      .catch(() => alive && onReady(false));
+    return () => {
+      alive = false;
+    };
+  }, [backend, code, inc.event_at, inc.track_id, inc.clip?.pre_event_s, inc.clip?.post_event_s, onReady]);
+  if (!feed || !code) return null;
+  return (
+    <div className="relative aspect-video w-full bg-black">
+      <Camera3D feed={feed} code={code} badge="3D REPLAY" />
+    </div>
+  );
+}
+
+/** The 10-second clip (or its 3D replay on a simulated camera), or a hatched tile that says why there is none. */
 export function ClipPlayer({ inc }: { inc: Incident }) {
   const { backend } = useSession();
   const url = backend?.clipUrl(inc) ?? null;
+  const [has3d, setHas3d] = useState(false);
+  const [view, setView] = useState<"3d" | "clip">("3d");
+  const onReady = useCallback((ok: boolean) => setHas3d(ok), []);
   if (!url) {
     return (
       <HatchTile caption={inc.behavior_type === "UNSCANNED" ? "found at billing · no clip" : "clip not uploaded yet"} className="grid aspect-video place-items-center rounded-2xl">
@@ -190,8 +230,33 @@ export function ClipPlayer({ inc }: { inc: Incident }) {
   }
   return (
     <figure className="overflow-hidden rounded-2xl border border-border bg-foreground">
-      <video src={url} controls playsInline preload="metadata" className="aspect-video w-full bg-foreground" aria-label="10-second evidence clip, heads blurred" />
+      <div className={has3d && view === "3d" ? "" : "hidden"}>
+        <Replay3D inc={inc} onReady={onReady} />
+      </div>
+      {!(has3d && view === "3d") && (
+        <video src={url} controls playsInline preload="metadata" className="aspect-video w-full bg-foreground" aria-label="10-second evidence clip, heads blurred" />
+      )}
       <figcaption className="flex flex-wrap items-center justify-between gap-2 bg-surface px-3 py-2">
+        {has3d && (
+          <span className="flex gap-1" role="group" aria-label="Evidence view">
+            {(
+              [
+                ["3d", "3D replay"],
+                ["clip", "recorded clip"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={view === k}
+                onClick={() => setView(k)}
+                className={`rounded-full px-3 py-1 text-xs font-medium ${view === k ? "bg-foreground text-background" : "border border-foreground/20"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+        )}
         <span className="meta">
           {inc.clip?.duration_s ?? 10} s · {inc.clip?.pre_event_s ?? 5} s before, {inc.clip?.post_event_s ?? 5} s after · heads blurred
         </span>
@@ -362,7 +427,7 @@ export function TerminalCard({ t, onChanged }: { t: Terminal; onChanged: () => v
   );
 }
 
-export function CameraTile({ c, compact = false }: { c: Camera; compact?: boolean }) {
+export function CameraTile({ c, compact = false, onWatch }: { c: Camera; compact?: boolean; onWatch?: () => void }) {
   const { backend } = useSession();
   const live = !!backend && c.status !== "OFFLINE";
   const tone = c.status === "ONLINE" ? "success" : c.status === "DEGRADED" ? "warning" : "danger";
@@ -388,8 +453,17 @@ export function CameraTile({ c, compact = false }: { c: Camera; compact?: boolea
         {c.is_entry && <Chip tone="accent" className="absolute left-2 top-2">entry</Chip>}
       </div>
       <div className="p-3.5">
-        <p className="display truncate text-xl leading-tight">{c.name}</p>
-        <p className="meta">floor {c.floor} · {c.section.toLowerCase()}</p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="display truncate text-xl leading-tight">{c.name}</p>
+            <p className="meta">floor {c.floor} · {c.section.toLowerCase()}</p>
+          </div>
+          {onWatch && live && (
+            <button type="button" onClick={onWatch} className="shrink-0 rounded-full border border-foreground/20 px-3 py-1 text-xs font-medium hover:bg-foreground hover:text-background">
+              Watch large
+            </button>
+          )}
+        </div>
         {!compact && (
           <dl className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
             {[
