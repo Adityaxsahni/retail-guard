@@ -1,5 +1,5 @@
 # What the hosted store server needs: API + staff app + simulated edge node.
-# No PyTorch / YOLO / MediaPipe: the ST-GCN runs from models/stgcn.npz in NumPy.
+# No PyTorch / YOLO / MediaPipe: the ST-GCN runs from models/stgcn_sim.npz (simulated cameras) in NumPy.
 # Full research / training environment: requirements.txt
 fastapi>=0.110
 uvicorn[standard]>=0.29

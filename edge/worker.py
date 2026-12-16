@@ -39,11 +39,15 @@ from .ring_buffer import ClipRecorder, RingBuffer, blur_heads
 log = logging.getLogger("edge")
 ROOT = Path(__file__).resolve().parents[1]
 # PyTorch checkpoint when PyTorch is installed, else the NumPy export (python -m edge.stgcn_np export ...)
+# Real cameras: ST-GCN fine-tuned on real CCTV (PoseLift, docs/real-data.md). Simulated cameras: the model trained
+# on the simulator's own synthetic actions (the real-data model does not transfer to the cartoon shoppers).
 DEFAULT_MODEL = ROOT / "models" / "stgcn.pt"
+SIM_MODEL = ROOT / "models" / "stgcn_sim.pt"
 try:
     import torch  # noqa: F401
 except ImportError:
     DEFAULT_MODEL = ROOT / "models" / "stgcn.npz"
+    SIM_MODEL = ROOT / "models" / "stgcn_sim.npz"
 VERSION = "2.0.0"
 
 
@@ -382,7 +386,8 @@ def main(argv=None):
     ap.add_argument("--camera", help="camera code as configured in the dashboard, e.g. CAM-1-APPAREL")
     ap.add_argument("--source", help="webcam index, rtsp://... or a video file")
     ap.add_argument("--loop", action="store_true", help="loop a video file")
-    ap.add_argument("--model", default=str(DEFAULT_MODEL), help="ST-GCN checkpoint (python -m edge.train)")
+    ap.add_argument("--model", help=f"ST-GCN checkpoint (default {DEFAULT_MODEL.name}, real-data model; "
+                    f"{SIM_MODEL.name} with --sim)")
     ap.add_argument("--pose-weights", default="yolov8n-pose.pt")
     ap.add_argument("--imgsz", type=int, default=960, help="YOLO input size; 960 finds small far-away people "
                     "(their heads must be blurred too), 640 is faster")
@@ -394,6 +399,7 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not a.sim and not (a.camera and a.source):
         ap.error("give --sim, or --camera and --source")
+    a.model = a.model or str(SIM_MODEL if a.sim else DEFAULT_MODEL)
     if not Path(a.model).is_file():
         ap.error(f"no model at {a.model}: run python -m edge.train first")
     node = build(a.api, a.secret, a.node, sim=a.sim, camera=a.camera, source=a.source, model=a.model,

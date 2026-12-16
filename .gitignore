@@ -13,6 +13,7 @@ data/processed/*
 # Model weights and run outputs
 *.pt
 !models/stgcn.pt
+!models/stgcn_sim.pt
 !models/lstm.pt
 *.onnx
 *.task
@@ -22,6 +23,8 @@ models/*
 !models/lstm.pt
 !models/rules.json
 !models/stgcn.npz
+!models/stgcn_sim.pt
+!models/stgcn_sim.npz
 runs/
 
 # Python
@@ -52,3 +55,8 @@ web/out/
 web/next-env.d.ts
 node_modules/
 .DS_Store
+
+# Third-party code fetched by scripts (own licences, not part of this repo)
+third_party/
+results/real_poselift/_pretrained_synthetic.pt
+results/real_poselift/oof_*.npz

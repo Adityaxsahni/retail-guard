@@ -30,10 +30,11 @@ Recognition". Implemented from the paper in `edge/stgcn.py` (no pretrained weigh
 Graph convolution per block: $X' = \sum_{k=1}^{K} \Lambda_k^{-1/2} (A_k \odot M_k) \Lambda_k^{-1/2} X W_k$, then a
 9x1 temporal convolution, batch norm, ReLU and a residual connection.
 
-## Training data: synthetic, and why that is stated everywhere
+## Training data: synthetic pre-training, then real footage
 
-There is no public dataset of retail concealment / garment tearing skeletons and no pretrained ST-GCN for these
-actions. `edge/synth.py` therefore generates stick-figure motion from written action programs:
+No public dataset has garment-tearing skeletons, and the only real shoplifting skeleton set (PoseLift) is small.
+So ST-GCN is first trained on stick-figure motion from written action programs (`edge/synth.py`), then
+fine-tuned on PoseLift ([Real data](real-data.md)):
 
 | Class | Variants |
 |---|---|
@@ -44,11 +45,13 @@ actions. `edge/synth.py` therefore generates stick-figure motion from written ac
 The bold NORMAL variants are deliberate hard negatives (they look like hiding / tearing). Each sample has a random
 body size, view angle, limb lengths, speed, keypoint noise, missing joints and mirroring.
 
-!!! warning "Synthetic accuracy says the code works, not that the method works in a shop"
-    On real footage of people walking (`vtest.avi`) the synthetic-trained model raised false alarms (see
-    [Evaluation](reference/evaluation.md)). Before any real use: record and label clips (v1 Step 2 tools), run
-    `python -m edge.extract` (YOLOv8-pose keypoints of the actor in each clip, no images kept) and
-    `python -m edge.train --data data/processed/keypoints.npz`.
+!!! note "Now fine-tuned on real footage"
+    The synthetic model alone failed on real CCTV (65% false alarm rate on PoseLift). The shipped
+    `models/stgcn.pt` / `stgcn.npz` (used for real cameras) is that model fine-tuned on **PoseLift** (real store
+    CCTV, pose only) plus a
+    small synthetic replay: 69.6% balanced accuracy, 5.5% false alarm rate, compared with the pretrained
+    STG-NF (ICCV 2023) in [Real data](real-data.md). Your own labelled clips still help most:
+    `python -m edge.extract` then `python -m edge.train --data data/processed/keypoints.npz`.
 
 ## Classical vs deep (course requirement)
 
@@ -66,7 +69,8 @@ YOLOv8 + ByteTrack vs pose + LSTM, Step 9) is kept in `cv/` and reported there t
 ## Running it
 
 ```bash
-python -m edge.train                                   # ~10 min CPU: models/stgcn.pt + comparison table
+python -m edge.train                                   # ~10 min CPU: models/stgcn_sim.pt (synthetic) + comparison table
+python -m edge.train_real                              # real CCTV: models/stgcn.pt + .npz for real cameras
 python -m edge.worker --sim                            # 5 simulated cameras -> API_URL
 python -m edge.worker --camera CAM-1-APPAREL --source rtsp://user:pass@192.168.1.20/stream1
 python -m edge.worker --camera CAM-1-APPAREL --source clip.mp4 --loop
