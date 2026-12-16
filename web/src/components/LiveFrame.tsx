@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useSession } from "@/lib/session";
 import type { Feed, View } from "@/lib/sim3d/engine";
 import type { LiveFeed } from "@/lib/sim3d/feed";
+import type { Angle } from "@/lib/sim3d/world-angles";
 import type { Scene } from "@/lib/types";
 
 /** Which overlay layers are drawn over camera pictures. Kept per device (localStorage). */
@@ -160,8 +161,12 @@ export function SceneOverlay({ scene, layers, compact = false }: { scene: Scene;
  * A simulated camera drawn as a 3D store by the page's WebGL engine (lib/sim3d), at the screen's frame rate.
  * The canvas is 16:9 and cropped to the tile like the camera picture.
  */
-export function Camera3D({ feed, code, className = "", compact = false, badge, showFps = false }: { feed: Feed; code: string; className?: string; compact?: boolean; badge?: string; showFps?: boolean }) {
+export function Camera3D({ feed, code, className = "", compact = false, badge, showFps = false, angle = "front" }: { feed: Feed; code: string; className?: string; compact?: boolean; badge?: string; showFps?: boolean; angle?: Angle }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const viewRef = useRef<View | null>(null);
+  useEffect(() => {
+    if (viewRef.current) viewRef.current.angle = angle;
+  }, [angle]);
   const [layers] = useLayers();
   const layersRef = useRef(layers);
   useEffect(() => {
@@ -177,7 +182,8 @@ export function Camera3D({ feed, code, className = "", compact = false, badge, s
     import("@/lib/sim3d/engine").then(({ getEngine }) => {
       eng = getEngine();
       if (!alive || !eng) return;
-      view = { canvas, feed, code, compact, badge, showFps, layers: () => layersRef.current, visible: true, fps: 0 };
+      view = { canvas, feed, code, compact, badge, showFps, layers: () => layersRef.current, visible: true, fps: 0, angle };
+      viewRef.current = view;
       eng.add(view);
       io = new IntersectionObserver(([e]) => {
         if (view) view.visible = e.isIntersecting;
@@ -189,6 +195,8 @@ export function Camera3D({ feed, code, className = "", compact = false, badge, s
       io?.disconnect();
       if (eng && view) eng.remove(view);
     };
+    // angle changes are applied to the running view above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feed, code, compact, badge, showFps]);
   return <canvas ref={ref} className={`block h-full w-full object-cover ${className}`} />;
 }
@@ -201,13 +209,15 @@ export function Camera3D({ feed, code, className = "", compact = false, badge, s
  * WebGL gets the camera's JPEG frames: it asks for the newest detections, then loads exactly that frame, so
  * boxes and picture always match.
  */
-export function LiveFrame({ code, alt, className = "", every = 900, compact = false, showFps = false }: { code: string; alt: string; className?: string; every?: number; compact?: boolean; showFps?: boolean }) {
+export function LiveFrame({ code, alt, className = "", every = 900, compact = false, showFps = false, angle = "front", focus = null }: { code: string; alt: string; className?: string; every?: number; compact?: boolean; showFps?: boolean; angle?: Angle; focus?: number | null }) {
   const { backend } = useSession();
   const [layers] = useLayers();
   const [frame, setFrame] = useState<{ src: string; scene: Scene | null } | null>(null);
   // null: still finding out; true: 3D view; false: JPEG frames
   const [feed, setFeed] = useState<LiveFeed | null>(null);
   const [use3d, setUse3d] = useState<boolean | null>(null);
+  const feedRef = useRef<LiveFeed | null>(null);
+  const focusRef = useRef(focus);
 
   useEffect(() => {
     if (!backend) return;
@@ -222,6 +232,8 @@ export function LiveFrame({ code, alt, className = "", every = 900, compact = fa
           return;
         }
         f = new LiveFeed(code, motion, backend.detections.bind(backend), (ok) => alive && setUse3d(ok)).start();
+        f.setFocus(focusRef.current);
+        feedRef.current = f;
         setFeed(f);
       })
       .catch(() => alive && setUse3d(false));
@@ -260,10 +272,15 @@ export function LiveFrame({ code, alt, className = "", every = 900, compact = fa
     };
   }, [backend, code, every, use3d]);
 
+  useEffect(() => {
+    focusRef.current = focus;
+    feedRef.current?.setFocus(focus);
+  }, [focus]);
+
   if (use3d && feed)
     return (
       <div className={`relative overflow-hidden bg-black ${className}`} role="img" aria-label={`${alt} (simulated camera, drawn in 3D)`}>
-        <Camera3D feed={feed} code={code} compact={compact} showFps={showFps} />
+        <Camera3D feed={feed} code={code} compact={compact} showFps={showFps} angle={angle} />
       </div>
     );
   if (!frame) return <div className={`animate-pulse bg-surface-2 ${className}`} />;

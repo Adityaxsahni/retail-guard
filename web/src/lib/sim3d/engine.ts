@@ -7,10 +7,10 @@
  */
 import * as THREE from 'three';
 
-import { ANK_Y, pose, sampleAt, type V3 } from './body';
+import { ANK_Y, pose, sampleAt, walkPose, type V3 } from './body';
 import { Person, lookFor } from './person';
 import type { MotionActor } from './types';
-import { buildSet, environment, floorAt, IMG_H, IMG_W, type StoreSet } from './world';
+import { type Angle, buildSet, environment, floorAt, IMG_H, IMG_W, type StoreSet } from './world';
 
 export interface Tag {
   visitor?: string | null;
@@ -48,6 +48,8 @@ export interface View {
   showFps?: boolean;
   /** The recorder bar label, e.g. "REPLAY". */
   badge?: string;
+  /** Which mounting point to draw from (default the wall camera). */
+  angle?: Angle;
   // internal
   set?: StoreSet;
   setKind?: string;
@@ -72,6 +74,11 @@ class Shopper {
   strap: THREE.Mesh | null = null;
   items = new Map<number, THREE.Object3D>();
   floor = new THREE.Vector3();
+  private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
+  private speed: number | null = null;
+  private stride = Math.random() * 6;
+  private lastT: number | null = null;
 
   constructor(public a: MotionActor, private root: THREE.Object3D) {
     this.S = (1.7 * a.body.h) / 178;
@@ -118,7 +125,23 @@ class Shopper {
     const tAct = Math.sign(theta || 1) * (Math.PI - 0.55);
     const yaw = theta + (tAct - theta) * w;
     this.floor.z += (actZ - this.floor.z) * w;
-    const P = pose(this.a.body, st.wL as V3, st.wR as V3, st.phase);
+    // stride phase from how fast the feet actually move over the floor (a ~1.3 m stride), not the
+    // simulator's fixed leg rate, so slow shoppers take slow steps
+    let P: V3[];
+    if (st.phase !== null && w < 0.98) {
+      const nx = sampleAt(this.a, Math.min(t + 0.1, this.a.t1));
+      if (nx) {
+        floorAt(cam, nx.root[0], nx.root[1] + (ANK_Y * k + 0.035) * h, this.tmp);
+        const v = this.tmp.distanceTo(floorAt(cam, st.root[0], st.root[1] + (ANK_Y * k + 0.035) * h, this.tmp2)) / 0.1;
+        this.speed = this.speed === null ? v : this.speed * 0.9 + v * 0.1;
+      }
+      const dt = this.lastT === null ? 0 : Math.max(0, Math.min(0.2, t - this.lastT));
+      this.stride += (dt * 2 * Math.PI * (this.speed ?? 0.8)) / (1.3 * this.S / 1.7);
+      P = walkPose(this.a.body, st.wL as V3, st.wR as V3, this.stride);
+    } else {
+      P = pose(this.a.body, st.wL as V3, st.wR as V3, null);
+    }
+    this.lastT = t;
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const S = this.S;
@@ -388,7 +411,8 @@ class Engine {
     this.renderer.setViewport(0, 0, w, h);
     this.renderer.setScissor(0, 0, w, h);
     this.renderer.setScissorTest(true);
-    this.renderer.render(set.scene, set.camera);
+    const cam = set.angles[v.angle ?? 'front'] ?? set.camera;
+    this.renderer.render(set.scene, cam);
     if (v.canvas.width !== w || v.canvas.height !== h) {
       v.canvas.width = w;
       v.canvas.height = h;
@@ -404,7 +428,7 @@ class Engine {
   }
 
   private post(v: View, ctx: CanvasRenderingContext2D, w: number, h: number, t: number) {
-    const cam = v.set!.camera;
+    const cam = v.set!.angles[v.angle ?? 'front'] ?? v.set!.camera;
     const k = w / 640;
     const people = [...v.people!.values()];
     // heads: pixelated, as the edge box blurs them before anything leaves the store

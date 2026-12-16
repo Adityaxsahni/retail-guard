@@ -15,10 +15,16 @@ const CAM_HEIGHT = 2.9;
 const CAM_PITCH = THREE.MathUtils.degToRad(21);
 const FOV = 52;
 
+import type { Angle } from './world-angles';
+
+export type { Angle } from './world-angles';
+
 export interface StoreSet {
   scene: THREE.Scene;
-  /** What the view is drawn with. */
+  /** What the view is drawn with (the wall camera). */
   camera: THREE.PerspectiveCamera;
+  /** The same place from other mounting points. */
+  angles: Record<Angle, THREE.PerspectiveCamera>;
   /** The simulator's camera (picture -> floor). */
   ref: THREE.PerspectiveCamera;
   /** Where shoppers stand while they act (reach a shelf, scan a pass, pay): z of the spot, and the fixture. */
@@ -82,6 +88,11 @@ function mats(): Mats {
     plastic: new THREE.MeshStandardMaterial({ roughness: 0.3 }),
     cloth: new THREE.MeshStandardMaterial({ roughness: 0.92 }),
   };
+}
+
+function shadowed<T extends THREE.Object3D>(o: T) {
+  o.castShadow = o.receiveShadow = true;
+  return o;
 }
 
 function box(w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) {
@@ -264,6 +275,13 @@ function roomShell(root: THREE.Object3D, M: Mats, backZ: number, backWall = true
   }
   // skirting
   box(40, 0.12, 0.02, M.darkMetal, 0, 0.06, backZ + 0.01, root);
+  for (const sx of [-8.2, 8.2]) {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.4), M.wall);
+    side.rotation.y = -Math.sign(sx) * Math.PI / 2;
+    side.position.set(sx, 1.7, backZ + 7);
+    side.receiveShadow = true;
+    root.add(side);
+  }
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), M.ceiling);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = 3.4;
@@ -349,6 +367,93 @@ export function buildSet(kind: string, store = 'Anand Super Mart'): StoreSet {
         root.add(tv);
       }
     }
+  } else if (kind === 'dairy') {
+    // chilled cabinets with glass doors along the back, snack shelves at the sides
+    const fridgeMat = new THREE.MeshStandardMaterial({ color: '#e9edf0', roughness: 0.35, metalness: 0.3 });
+    const glow = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#eaf6ff', emissiveIntensity: 0.9 });
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 1.5;
+      const z = shelfZ - 0.35;
+      // open-front cabinet: back, sides, top and plinth (glass doors in front)
+      box(1.46, 2.1, 0.04, fridgeMat, x, 1.05, z - 0.36, root);
+      for (const sx of [-0.71, 0.71]) box(0.04, 2.1, 0.75, fridgeMat, x + sx, 1.05, z, root);
+      box(1.46, 0.12, 0.75, fridgeMat, x, 2.04, z, root);
+      box(1.46, 0.2, 0.75, M.darkMetal, x, 0.1, z, root);
+      const inner = box(1.3, 1.75, 0.02, glow, x, 1.08, z - 0.33, root);
+      inner.castShadow = false;
+      const r = rng(500 + i);
+      for (const y of [0.35, 0.75, 1.15, 1.55]) {
+        box(1.3, 0.02, 0.6, M.steel, x, y, z, root);
+        for (let cx = x - 0.6; cx < x + 0.58; cx += 0.085) {
+          const milk = r() < 0.5;
+          const col = milk ? new THREE.Color().setHSL(0.58 + r() * 0.08, 0.5, 0.55) : new THREE.Color().setHSL(r() * 0.15, 0.7, 0.55);
+          const hgt = milk ? 0.24 : 0.12 + r() * 0.08;
+          inst.add(milk ? 'milk' : `tub${Math.floor(r() * 4)}`, milk ? () => labelBox(3) : () => labelCylinder(5), M.label, new THREE.Vector3(cx, y + 0.01 + hgt / 2, z + 0.12), new THREE.Vector3(0.075, hgt, milk ? 0.075 : 0.075), col, 0);
+        }
+      }
+      for (const dx of [-0.36, 0.36]) {
+        const door = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.85), M.glass);
+        door.position.set(x + dx, 1.08, z + 0.38);
+        root.add(door);
+        box(0.025, 0.5, 0.03, M.steel, x + dx + (dx < 0 ? 0.3 : -0.3), 1.15, z + 0.41, root);
+      }
+      box(1.46, 0.2, 0.06, new THREE.MeshStandardMaterial({ color: '#1f5fa8', emissive: '#1f5fa8', emissiveIntensity: 0.6 }), x, 2.05, z + 0.38, root);
+    }
+    for (const s2 of [-1, 1])
+      for (let j = 0; j < 3; j++) {
+        const g = new THREE.Group();
+        g.rotation.y = (-s2 * Math.PI) / 2;
+        g.position.set(s2 * 6.4, 0, backZ + 0.6 + j * 1.22);
+        g.updateMatrix();
+        inst.xf.copy(g.matrix);
+        gondola(g, inst, M, 0, 0, 1.2, 320 + j * 3 + s2, 'grocery');
+        inst.xf.identity();
+        root.add(g);
+      }
+    signPanel(root, 'DAIRY & SNACKS', 'milk · curd · paneer · namkeen', -1.0, 2.85, backZ + 0.05, 3.0);
+  } else if (kind === 'corridor') {
+    // the mall corridor outside the shop: shop fronts, a pillar, benches and plants
+    const fronts: [string, string, string, number][] = [
+      [store.toUpperCase(), 'groceries · apparel · electronics', '#1d2a33', -3.4],
+      ['MASALA CAFÉ', 'chai · snacks', '#5b2d1f', 1.2],
+      ['SHOE STUDIO', 'footwear', '#2f3d2a', 4.9],
+    ];
+    for (const [name, sub, col, x] of fronts) {
+      const w = name === store.toUpperCase() ? 4.2 : 3.2;
+      box(w, 0.06, 0.2, M.steel, x, 2.6, backZ + 0.1, root);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, 2.5), M.glass);
+      glass.position.set(x, 1.3, backZ + 0.12);
+      root.add(glass);
+      const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, 2.5), new THREE.MeshBasicMaterial({ map: street(), color: '#f3e6cf' }));
+      inside.position.set(x, 1.3, backZ + 0.03);
+      root.add(inside);
+      const sm = new THREE.MeshStandardMaterial({ map: sign(name, sub, col), emissive: '#ffffff', emissiveMap: sign(name, sub, col), emissiveIntensity: 0.35 });
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, w * 0.215), sm);
+      p.position.set(x, 3.0, backZ + 0.13);
+      root.add(p);
+    }
+    for (const x of [-0.95, 3.2, 6.7]) box(0.5, 3.4, 0.5, M.wall, x, 1.7, backZ + 0.3, root);
+    // benches and planters down the middle-back of the corridor
+    for (const x of [-1.6, 3.2]) {
+      box(1.6, 0.06, 0.45, M.wood, x, 0.45, shelfZ + 0.2, root);
+      for (const dx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.darkMetal, x + dx, 0.22, shelfZ + 0.2, root);
+    }
+    for (const x of [-5.4, 0.8, 5.6]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.6, 18), new THREE.MeshStandardMaterial({ color: '#d8cbb5', roughness: 0.7 }));
+      pot.position.set(x, 0.3, shelfZ + 0.2);
+      const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 2), new THREE.MeshStandardMaterial({ color: '#4f7a3a', roughness: 0.8, flatShading: true }));
+      leaves.position.set(x, 1.05, shelfZ + 0.2);
+      leaves.scale.set(1, 1.2, 1);
+      root.add(shadowed(pot), shadowed(leaves));
+    }
+    // glossier, larger mall floor tiles
+    const f = root.children[0] as THREE.Mesh;
+    const fm = f.material as THREE.MeshStandardMaterial;
+    fm.map = floorTiles('#b9b2a6', '#9d968a').clone();
+    fm.map.needsUpdate = true;
+    fm.map.repeat.set(40 / 4, 40 / 4);
+    fm.roughness = 0.3;
+    actZ = shelfZ + 1.2;
   } else if (kind === 'apparel') {
     for (let i = -2; i <= 2; i++) clothesRack(root, inst, M, i * 1.9, shelfZ - 0.1, 1.5, 40 + i * 3);
     // wall shelves of folded clothes behind the racks
@@ -478,12 +583,22 @@ export function buildSet(kind: string, store = 'Anand Super Mart'): StoreSet {
   }
 
   inst.build(root);
+  const corner = new THREE.PerspectiveCamera(62, IMG_W / IMG_H, 0.1, 60);
+  corner.position.set(-5.6, 3.15, actZ + 2.6);
+  corner.lookAt(0.6, 0.6, actZ - 0.4);
+  corner.updateMatrixWorld(true);
+  const over = new THREE.PerspectiveCamera(78, IMG_W / IMG_H, 0.1, 60);
+  over.position.set(0, 3.3, actZ + 1.6);
+  over.lookAt(0, 0, actZ - 0.2);
+  over.updateMatrixWorld(true);
+  const angles = { front: camera, corner, overhead: over };
   // static scenery never moves: skip its matrix updates every frame
   root.updateMatrixWorld(true);
 
   return {
     scene,
     camera,
+    angles,
     ref,
     actZ,
     tick: (t) => ticks.forEach((f) => f(t)),

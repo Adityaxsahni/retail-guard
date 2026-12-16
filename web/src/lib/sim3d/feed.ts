@@ -46,8 +46,18 @@ export class LiveFeed implements Feed {
     return this.map.values();
   }
 
+  /** A person to outline red (followed customer). */
+  focus: number | null = null;
+
+  setFocus(id: number | null) {
+    this.focus = id;
+  }
+
   tags() {
-    return this.tagMap;
+    if (this.focus === null) return this.tagMap;
+    const m = new Map(this.tagMap);
+    m.set(this.focus, { ...m.get(this.focus), watch: true, note: 'following' });
+    return m;
   }
 
   private async poll() {

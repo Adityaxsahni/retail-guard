@@ -125,3 +125,36 @@ export function sampleAt(a: MotionActor, t: number): ActorState | null {
 }
 
 export type { MotionSample };
+
+/**
+ * A natural walk for the 3D view only (the camera worker keeps the simulator's simple legs): hips swing the
+ * thighs, knees bend through the swing, the pelvis bobs so the standing foot stays on the floor, and the arms
+ * swing against the legs. `phase` is the stride phase (one full cycle = two steps).
+ */
+export function walkPose(body: MotionActor['body'], wL: V3, wR: V3, phase: number): V3[] {
+  const s = Math.sin(phase);
+  const swing = 0.06;
+  // arms swing opposite to the leg on the same side, elbows a little bent
+  const aL: V3 = [wL[0], wL[1] - swing * s + 0.02, wL[2] - 0.01];
+  const aR: V3 = [wR[0], wR[1] + swing * s + 0.02, wR[2] - 0.01];
+  const P = pose(body, aL, aR, null);
+  const k = body.k;
+  const thigh = KNEE_Y * k;
+  const shin = (ANK_Y - KNEE_Y) * k;
+  let low = -Infinity;
+  for (const [side, hp, kn, an] of [
+    [1, 11, 13, 15],
+    [-1, 12, 14, 16],
+  ] as const) {
+    const ph = side === 1 ? phase : phase + Math.PI;
+    const a = 0.36 * Math.sin(ph);                                    // thigh forward (+) / back
+    const b = 0.08 + 0.75 * Math.pow(Math.max(0, Math.cos(ph)), 1.6);  // knee bend, most while the leg swings
+    const h = P[hp];
+    P[kn] = [h[0], h[1] + thigh * Math.sin(a), h[2] + thigh * Math.cos(a)];
+    P[an] = [h[0], P[kn][1] + shin * Math.sin(a - b), P[kn][2] + shin * Math.cos(a - b)];
+    low = Math.max(low, P[an][2]);
+  }
+  const drop = ANK_Y * k - low;     // >0: legs are bent, the whole body sits a little lower
+  for (const p of P) p[2] += drop;
+  return P;
+}

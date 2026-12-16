@@ -21,7 +21,7 @@ and no one is ever blocked automatically (India's DPDP Act 2023).
 The store server, website and staff app run on Render: **https://retail-guard.onrender.com** (staff app: [/app](https://retail-guard.onrender.com/app/login/), API docs: [/docs](https://retail-guard.onrender.com/docs))
 (free tier: after 15 minutes without visitors it sleeps, and the first visit takes about a minute to wake it).
 
-The hosted store, "Anand Super Mart, Bengaluru", has five **simulated** CCTV cameras and **simulated** shoppers,
+The hosted store, "Anand Super Mart, Bengaluru", has seven **simulated** CCTV cameras (mall corridor, entrance, four aisles, billing) and **simulated** shoppers,
 because a cloud server has no cameras attached. Everything that processes them is the real system: the edge
 pipeline (pose -> ST-GCN -> ring buffer -> signed webhook -> clip upload), the API, the database rules, the till
 holds, the NLP alert text and search. A fresh server starts with a week of store history written through the same
@@ -39,6 +39,13 @@ rebuilds the same skeleton the ST-GCN classifies (a port of `Body.pose()`, check
 the 3D bodies. The incident page replays the alert's 10 seconds in 3D (motion kept 30 minutes) next to the
 recorded clip. Real cameras, and browsers without WebGL, get the camera's JPEG frames as before. The recorded
 evidence clips are still the simple 2D picture the pipeline sees.
+
+Every background shopper is one **journey**: mall corridor -> entrance (some scan a pass) -> one or two aisles ->
+till -> out through the doors -> corridor, with the same person id on every camera (`SimDirector.journey`). The
+Cameras page lists who is in the mall and **follows a customer**: the view switches to whichever camera they are
+on, with a timeline of every camera that saw them (`GET /api/sim/journeys`). Each 3D view can be drawn from a wall
+camera, a corner dome or a ceiling camera. In the simulator the shared id stands in for cross-camera
+re-identification; real cameras would need face or appearance matching for it.
 
 | | |
 |---|---|

@@ -32,3 +32,18 @@ export interface MotionFeedData {
   h: number;
   actors: MotionActor[];
 }
+
+/** GET /api/sim/journeys: one shopper's path across the cameras. */
+export interface Journey {
+  track_id: number;
+  customer_code: string | null;
+  identity: number;
+  start: number;
+  end: number;
+  path: { camera: string; t0: number; t1: number }[];
+}
+
+export interface JourneyList {
+  now: number;
+  journeys: Journey[];
+}

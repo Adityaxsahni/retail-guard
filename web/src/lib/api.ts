@@ -1,4 +1,4 @@
-import type { MotionFeedData } from './sim3d/types';
+import type { JourneyList, MotionFeedData } from './sim3d/types';
 import type {
   AlertLang, Camera, CheckFlagResult, Detections, Visitor, VisitorDetail, VisitorList, Health, Incident, IncidentFilter, ResolveAction, SearchResult, Stats, StoreConfig, Terminal, User,
 } from './types';
@@ -23,6 +23,8 @@ export interface Backend {
   detections(cameraCode: string): Promise<Detections>;
   /** Simulated cameras only: the shoppers' motion tracks for the 3D view (404 for a real camera). */
   motion?(cameraCode: string, opts?: { from?: number; to?: number; have?: string[] }): Promise<MotionFeedData>;
+  /** Simulated store only: each shopper's path across the cameras. */
+  journeys?(): Promise<JourneyList>;
   health(): Promise<Health>;
   config(): Promise<StoreConfig>;
   updateSettings(values: Record<string, number>): Promise<StoreConfig>;
@@ -201,6 +203,9 @@ export class HttpBackend implements Backend {
     if (opts.to !== undefined) p.set('to', opts.to.toFixed(2));
     if (opts.have?.length) p.set('have', opts.have.join(','));
     return this.req<MotionFeedData>(`/api/cameras/${encodeURIComponent(cameraCode)}/motion?${p}`);
+  }
+  journeys() {
+    return this.req<JourneyList>('/api/sim/journeys');
   }
   snapshotUrl(cameraCode: string, at?: number) {
     const q = at !== undefined ? `&at=${at}` : `&t=${Date.now()}`;

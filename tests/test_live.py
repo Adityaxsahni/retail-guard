@@ -140,3 +140,24 @@ def test_motion_tracks_for_the_3d_view(api):
     # a caller that already has the samples gets the actor without them
     r = api.get(f"/api/cameras/CAM-1-ELECTRO/motion?from={now}&to={now + 60}&have={a['key']}", headers=h)
     assert "frames" not in r.json()["actors"][0]
+
+
+def test_journeys_follow_one_shopper_across_every_camera():
+    from edge.sim import SimCamera, SimDirector
+    from edge.worker import SIM_CAMERAS
+
+    cams = [SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)]
+    d = SimDirector(cams, seed=5)
+    d.journeys = True
+    j = d.journey(1000.0)
+    kinds = [d.cams[c].kind for c, _, _ in j["path"]]
+    assert kinds[:2] == ["corridor", "entry"] and kinds[-3:] == ["billing", "entry", "corridor"]
+    assert 1 <= len(set(kinds) & {"grocery", "dairy", "apparel", "electronics"}) <= 2
+    assert all(a[2] <= b[1] for a, b in zip(j["path"], j["path"][1:]))          # one camera at a time
+    for code, t0, t1 in j["path"]:                                               # same person id everywhere
+        assert any(a.track_id == j["track_id"] and abs(a.start - t0) < 0.01 for a in d.cams[code].actors)
+    s = d.scenario("conceal", "C-5", start=2000.0)
+    path = d.journey_log[-1]["path"]
+    assert d.journey_log[-1]["customer_code"] == "C-5" and d.cams[path[0][0]].kind == "corridor"
+    assert s["camera"] in [c for c, _, _ in path]
+    assert s["scenario"] == "conceal" and s["expect_alert"]

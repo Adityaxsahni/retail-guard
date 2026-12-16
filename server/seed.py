@@ -21,8 +21,10 @@ log = logging.getLogger("seed")
 
 CAMERAS = [
     # code, name, floor, section, stream_url, is_entry
+    ("CAM-M-CORRIDOR", "Mall corridor", "G", "Mall", "sim://corridor", False),
     ("CAM-G-ENTRY", "Entrance gate", "G", "Entrance", "sim://entry", True),
     ("CAM-G-GROCERY", "Grocery aisle 2", "G", "Grocery", "sim://grocery", False),
+    ("CAM-G-DAIRY", "Dairy & snacks aisle", "G", "Dairy", "sim://dairy", False),
     ("CAM-1-APPAREL", "Apparel racks", "1", "Apparel", "sim://apparel", False),
     ("CAM-1-ELECTRO", "Electronics shelf", "1", "Electronics", "sim://electronics", False),
     ("CAM-G-BILLING", "Billing counters", "G", "Billing", "sim://billing", False),
@@ -82,6 +84,21 @@ def staff_pins():
     for u, _, _ in USERS:
         out[u] = pins.get(u) or (DEV_PINS.get(u) if not raw else None) or f"{secrets.randbelow(10**6):06d}"
     return out
+
+
+def ensure_cameras(db):
+    """Add cameras from CAMERAS that an older database does not have yet (new simulated views)."""
+    st = db.scalar(sa.select(Store))
+    if st is None:
+        return 0
+    have = set(db.scalars(sa.select(Camera.code)))
+    n = 0
+    for code, name, floor, section, url, entry in CAMERAS:
+        if code not in have:
+            db.add(Camera(store_id=st.id, code=code, name=name, floor=floor, section=section, stream_url=url,
+                          is_entry=entry))
+            n += 1
+    return n
 
 
 def seed(db, store_code=None):

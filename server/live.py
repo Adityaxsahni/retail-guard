@@ -7,7 +7,7 @@ What runs in this one process:
 * the FastAPI server and the built staff app / website (web/out), as `python -m server.serve`;
 * on a fresh database: the store, staff accounts (STAFF_PINS) and HISTORY_DAYS of trading
   history (server/history.py);
-* LIVE_CAMERAS=full|event|off: an edge node with five simulated CCTV cameras running the real edge
+* LIVE_CAMERAS=full|event|off: an edge node with seven simulated CCTV cameras running the real edge
   pipeline (pose -> ST-GCN -> 10 s ring buffer -> signed webhook + clip upload) against this
   API, because a cloud host has no cameras attached;
 * LIVE_STORE=1: the shop floor. Customers come in, shop, and pay at the two tills through
@@ -223,10 +223,13 @@ def prepare(cfg, bus):
     from . import db as dbm
     from .history import backfill
     from .models import PosTransaction, Store, StoreSetting
-    from .seed import seed
+    from .seed import ensure_cameras, seed
     with dbm.session_scope() as s:
         seed(s)
     if camera_mode() != "off":
+        with dbm.session_scope() as s:
+            if n := ensure_cameras(s):
+                log.info("added %d new simulated cameras", n)
         # Tuned on the simulated cameras: background shoppers score up to ~0.92 on the synthetic-trained
         # ST-GCN when every frame is classified (full). Event mode only classifies while a scripted customer
         # is in view, so it can keep a lower bar. Only set once; an admin's later change in Settings wins.
@@ -300,6 +303,33 @@ def add_walkthrough_routes(app, director):
         routes.insert(0, routes.pop())
 
 
+def add_journey_routes(app, director):
+    """GET /api/sim/journeys: the simulated shoppers' paths across the cameras (mall corridor -> entrance ->
+    aisles -> till -> out), so staff can follow one person from camera to camera. The same track id on every
+    camera stands in for cross-camera re-identification (with real cameras that needs face / appearance
+    matching, see docs: limitations)."""
+    from fastapi import Depends, Query
+
+    from .security import current_staff
+
+    def journeys(since: float = Query(None), staff=Depends(current_staff)):
+        now = time.time()
+        t0 = now - 600 if since is None else since
+        out = []
+        for j in list(director.journey_log):
+            if j["end"] < t0 or not j["path"]:
+                continue
+            out.append({"track_id": j["track_id"], "customer_code": j["customer_code"], "identity": j["identity"],
+                        "start": round(j["path"][0][1], 2), "end": round(j["end"], 2),
+                        "path": [{"camera": c, "t0": a, "t1": b} for c, a, b in j["path"]]})
+        return {"now": round(now, 3), "journeys": sorted(out, key=lambda j: j["start"])}
+
+    app.add_api_route("/api/sim/journeys", journeys, methods=["GET"], tags=["cameras"],
+                      summary="Simulated shoppers' paths across the cameras (follow a customer)")
+    routes = app.router.routes
+    routes.insert(0, routes.pop())
+
+
 def add_motion_routes(app, director):
     """GET /api/cameras/{code}/motion: the simulated shoppers of one camera as motion tracks, so the staff app
     can draw the camera as a 3D store at the screen's frame rate (web/src/lib/sim3d/). The server only samples
@@ -361,8 +391,12 @@ def main(argv=None):
         director = SimDirector([SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)])
         # Background shoppers only cost 1 fps snapshots in event mode (no classification), and the staff app
         # draws them in 3D in the browser, so the floor can look busy without loading the server.
-        director.ambient_gap = (8.0, 20.0) if mode == "event" else (20.0, 45.0)
+        director.ambient_gap = (8.0, 20.0) if mode == "event" else (20.0, 45.0)   # mall passers-by
         director.max_ambient = 3 if mode == "event" else 2
+        director.journeys = True        # every shopper walks corridor -> entrance -> aisles -> till -> out
+        director.journey_gap = (12.0, 28.0) if mode == "event" else (25.0, 50.0)
+        director.max_journeys = 7 if mode == "event" else 4
+        add_journey_routes(app, director)
         add_walkthrough_routes(app, director)
         add_motion_routes(app, director)
 
