@@ -211,7 +211,8 @@ class EdgeNode:
                     "stats": {**sys_stats, "queue": self.sender.q.qsize() if self.sender else None,
                               "sent": self.sender.sent if self.sender else None,
                               "failed": self.sender.failed if self.sender else None,
-                              "stgcn_ms": w0.det.latency_ms() if w0 else None}})
+                              "stgcn_ms": max((m for m in (w.det.latency_ms() for w in self.workers)
+                                                   if m is not None), default=None)}})
                 if r.status_code == 200:
                     body = r.json()
                     if body["settings_version"] != self.settings_version:

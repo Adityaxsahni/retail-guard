@@ -34,6 +34,9 @@ COPY --chown=app alembic.ini ./
 COPY --from=web --chown=app /web/out web/out
 USER app
 ENV PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
     PORT=7860 \
     DATABASE_URL=sqlite:////tmp/retailguard.db \
     REDIS_URL=fake \

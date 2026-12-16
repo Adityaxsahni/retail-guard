@@ -26,7 +26,13 @@ import threading
 import time
 from datetime import timedelta
 
-import numpy as np
+# Small hosts give a fraction of one CPU but show every core of the machine: BLAS/OpenMP
+# thread pools sized to those cores thrash the CPU quota (one ST-GCN window took 6-8 s on
+# Render's 0.1 CPU instead of ~10 ms). Must be set before NumPy/OpenCV load.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
+import numpy as np  # noqa: E402
 import sqlalchemy as sa
 
 log = logging.getLogger("live")
@@ -316,6 +322,8 @@ def main(argv=None):
     mode = camera_mode()
     director = None
     if mode != "off":
+        import cv2
+        cv2.setNumThreads(1)
         from edge.sim import SimCamera, SimDirector
         from edge.worker import SIM_CAMERAS
         director = SimDirector([SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)])

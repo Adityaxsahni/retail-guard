@@ -83,7 +83,7 @@ def encode_mp4(frames, fps, w, h):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "clip.mp4"
             cmd = [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
-                   "-r", f"{fps}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                   "-r", f"{fps}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-threads", "1",
                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
             p = subprocess.run(cmd, input=b"".join(np.ascontiguousarray(f).tobytes() for f in frames),
                                capture_output=True)
