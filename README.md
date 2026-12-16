@@ -18,7 +18,7 @@ and no one is ever blocked automatically (India's DPDP Act 2023).
 
 ## Live
 
-The store server, website and staff app run on Render: **LIVE_URL**
+The store server, website and staff app run on Render: **https://retail-guard.onrender.com** (staff app: [/app](https://retail-guard.onrender.com/app/login/), API docs: [/docs](https://retail-guard.onrender.com/docs))
 (free tier: after 15 minutes without visitors it sleeps, and the first visit takes about a minute to wake it).
 
 The hosted store, "Anand Super Mart, Bengaluru", has five **simulated** CCTV cameras and **simulated** shoppers,

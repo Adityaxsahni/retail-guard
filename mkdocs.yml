@@ -1,6 +1,7 @@
 site_name: Retail Guard - Smart Retail Security & POS Interlock
+site_url: https://retail-guard.onrender.com/
 site_description: B.Tech project report core, generated from the code
-repo_url: ""
+repo_url: https://github.com/Adityaxsahni/retail-guard
 docs_dir: docs
 site_dir: site
 theme:
