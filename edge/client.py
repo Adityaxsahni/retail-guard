@@ -61,6 +61,10 @@ class EdgeClient:
         meta = json.dumps(scene, separators=(",", ":")) if scene else ""
         return self._send("POST", f"/api/edge/frames/{camera_code}", jpeg, meta, ctype="image/jpeg")
 
+    def face(self, payload):
+        """One face embedding (no image) for a person track -> the store's visitor code."""
+        return self.post_json("/api/edge/faces", payload, retries=1)
+
     def heartbeat(self, payload):
         return self.post_json("/api/edge/heartbeat", payload)
 

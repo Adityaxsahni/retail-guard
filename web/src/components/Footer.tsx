@@ -43,7 +43,7 @@ export function Footer() {
           <p className="mt-3 text-sm text-ink-soft">
             Theft and unscanned-item checks for small stores, on the CCTV they already have. The system flags; a person decides.
           </p>
-          <p className="meta mt-3">no face storage · heads blurred at the camera box</p>
+          <p className="meta mt-3">no face pictures · heads blurred at the camera box</p>
         </div>
         {COLUMNS.map((column) => (
           <div key={column.title}>

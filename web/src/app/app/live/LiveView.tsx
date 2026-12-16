@@ -7,8 +7,12 @@ import { Empty, StatusDot } from "@/components/ui";
 import { clock, percent } from "@/lib/format";
 import { usePoll, useSession } from "@/lib/session";
 
+import { WatchBanner } from "../visitors/VisitorsView";
+
 export function LiveView() {
-  const { user, store, lang } = useSession();
+  const { user, store, lang, can } = useSession();
+  const sup = can("SUPERVISOR");
+  const faces = usePoll((b) => (sup ? b.visitors({ watch: true }) : Promise.resolve(null)), [sup], 8000);
   const stats = usePoll((b) => b.stats(), [], 4000);
   const open = usePoll((b) => b.incidents({ status: ["OPEN", "ESCALATED"] }, lang), [lang], 4000);
   const tills = usePoll((b) => b.terminals(), [], 4000);
@@ -38,6 +42,7 @@ export function LiveView() {
       />
 
       {stats.error && <ErrorNote error={stats.error} onRetry={stats.reload} />}
+      {faces.data && faces.data.watch_seen.length > 0 && <WatchBanner seen={faces.data.watch_seen} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="waiting now" value={s?.open_now ?? "…"} note="open + escalated" tone={s?.open_now ? "accent" : undefined} pulse={!!s?.open_now} />
         <StatTile label="tills on hold" value={s?.active_locks ?? "…"} note="until a supervisor decides" tone={s?.active_locks ? "warning" : undefined} />

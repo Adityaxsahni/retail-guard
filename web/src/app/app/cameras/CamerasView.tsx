@@ -15,7 +15,7 @@ export function CamerasView() {
         eyebrow="Cameras"
         title={
           <>
-            Every aisle, <em>no</em> faces.
+            Every aisle, <em>at a</em> glance.
           </>
         }
         meta={cams.data ? `${online} of ${cams.data.length} online · heads blurred at the camera · people, products and bags outlined live` : "loading…"}

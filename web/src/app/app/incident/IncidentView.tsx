@@ -79,6 +79,18 @@ export function IncidentView() {
               { label: "Customer", value: d.customer_code ?? `Track ${d.track_id}, not linked` },
               { label: "Where", value: where(d.camera) },
               { label: "Confidence", value: confidenceWord(d.confidence), tone: d.confidence >= 0.85 ? "accent" : undefined },
+              {
+                label: "Visitor",
+                value: d.visitor_code ? (
+                  <Link href={`/app/visitors/?code=${encodeURIComponent(d.visitor_code)}`} className="font-mono underline">
+                    {d.visitor_code}
+                    {d.visitor ? ` · ${d.visitor.visit_count} visit${d.visitor.visit_count === 1 ? "" : "s"}${d.visitor.watch ? " · watchlist" : ""}` : ""}
+                  </Link>
+                ) : (
+                  "not recognised"
+                ),
+                tone: d.visitor?.watch ? "accent" : undefined,
+              },
               { label: "Model", value: d.model_name ?? "n/a" },
               { label: "Camera", value: d.camera?.name ?? "n/a" },
               { label: "Status", value: decided ? `Resolved, ${d.resolution ? RESOLUTION_LABEL[d.resolution].toLowerCase() : ""}` : d.status === "ESCALATED" ? "Escalated, hold kept" : "Waiting for a person", dot: !decided },

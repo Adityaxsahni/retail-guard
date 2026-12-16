@@ -20,6 +20,7 @@ Track ids are kept the same across cameras for a customer (a stand-in for
 cross-camera re-identification, which a real multi-camera store would need;
 see docs: limitations).
 """
+import hashlib
 import math
 import threading
 import time
@@ -92,6 +93,7 @@ class Actor:
     watch: bool = False              # scripted action: an event-driven edge box processes this one at full rate
     events: list = field(default_factory=list)    # (offset_s, kind, payload) side effects (cart picks)
     fired: set = field(default_factory=set)
+    identity: int = None             # who this is (SimFaces makes their face embedding from it)
     bag: tuple = None                # (where, name): where = 11 / 12 (bag on the left / right hip) or 9 / 10 (in a hand)
     items: list = field(default_factory=list)     # (t0, t1, wrists, name, colour, item id): product in hand
 
@@ -145,6 +147,7 @@ class SimCamera:
         self.code, self.kind = code, kind
         self.bg = _background(kind)
         self.actors: list[Actor] = []
+        self.identities = {}             # track id -> identity of the people in view (SimFaces)
         self.lock = threading.Lock()
         self.rng = np.random.default_rng(seed)
 
@@ -170,6 +173,7 @@ class SimCamera:
         with self.lock:
             self.actors = [a for a in self.actors if now <= a.end + 0.1]
             acts = list(self.actors)
+        self.identities = {a.track_id: a.identity for a in acts if a.identity is not None}
         acts.sort(key=lambda a: a.state(now)[0][1] if a.state(now) else 0)
         for a in acts:
             st = a.state(now)
@@ -259,6 +263,19 @@ class SimDirector:
         self.log = []
         self.prop_rng = np.random.default_rng(seed + 1)   # bags / product colours (own stream: scenarios unchanged)
         self.next_item = 1
+        self.regulars = 40               # ambient shoppers: half are one of 40 regulars (repeat visits)
+        self.next_identity = 1000
+
+    def _ambient_identity(self):
+        if self.prop_rng.random() < 0.5:
+            return int(self.prop_rng.integers(1, self.regulars + 1))
+        self.next_identity += 1
+        return self.next_identity
+
+    @staticmethod
+    def customer_identity(code):
+        """A pass holder looks the same every visit."""
+        return 100 + int(hashlib.sha1(str(code).encode()).hexdigest()[:6], 16) % 800
 
     def _items(self, action, variant, steps, key, t_act, sku=None):
         out = []
@@ -302,6 +319,7 @@ class SimDirector:
             if v:
                 a.items = self._items("NORMAL", v, steps, key, now + plan[0][2])
             a.bag = self._ambient_bag(v, steps)
+            a.identity = self._ambient_identity()
             cam.add(a)
 
     def _ambient_bag(self, variant, steps):
@@ -332,7 +350,7 @@ class SimDirector:
         if "entry" in self.by_kind:
             plan = [self._walk(-40, 300, y), ("act", {"at": np.float32([300, y]), "steps": [{"d": 1.2, "L": None,
                     "R": None}]}, 1.2), self._walk(300, W + 40, y)]
-            self.by_kind["entry"].add(Actor(tid, body, shirt, plan, t, code))
+            self.by_kind["entry"].add(Actor(tid, body, shirt, plan, t, code, identity=self.customer_identity(code)))
             self.side_effects.append((t + plan[0][2] + 0.5, ("checkin", {"customer_code": code, "camera_kind": "entry",
                                                                          "track_id": tid})))
             t += sum(d for _, _, d in plan) + 0.5
@@ -348,7 +366,7 @@ class SimDirector:
         mid = 320.0
         plan = [self._walk(-40, mid, y), ("act", {"at": np.float32([mid, y]), "steps": steps}, duration(steps) + 0.6),
                 self._walk(mid, W + 40, y)]
-        actor = Actor(tid, body, shirt, plan, t, code, watch=True)
+        actor = Actor(tid, body, shirt, plan, t, code, watch=True, identity=self.customer_identity(code))
         cam.add(actor)
         skus = SECTIONS.get(cam.kind, {}).get("skus") or SECTIONS["grocery"]["skus"]
         pick_at = t + plan[0][2] + sum(s["d"] for s in steps[:2])
@@ -369,7 +387,7 @@ class SimDirector:
         if "billing" in self.by_kind:
             plan = [self._walk(-40, 170, y + 10), ("act", {"at": np.float32([170, y + 10]),
                                                            "steps": [{"d": 3.0, "L": None, "R": None}]}, 3.0)]
-            self.by_kind["billing"].add(Actor(tid, body, shirt, plan, t + 0.5, code))
+            self.by_kind["billing"].add(Actor(tid, body, shirt, plan, t + 0.5, code, identity=self.customer_identity(code)))
         desc = {"scenario": kind, "customer_code": code, "track_id": tid, "camera": cam.code, "variant": variant,
                 "starts_in_s": round(t_cam - now, 1), "action_at_s": round(t_cam - now + walk_in, 1),
                 "expect_alert": kind in ("conceal", "damage")}

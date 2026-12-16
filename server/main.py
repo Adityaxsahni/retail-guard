@@ -15,6 +15,7 @@ Route groups (tags in the OpenAPI spec):
 import asyncio
 import json
 import logging
+import os
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -32,11 +33,12 @@ from sqlalchemy.orm import Session, selectinload
 from nlp.incidents import LANGS, search as nl_search
 
 from . import db as dbm
+from . import faces
 from . import services as svc
 from .bus import ALERTS, Bus
 from .config import get_settings
-from .models import (BEHAVIORS, DEFAULT_SETTINGS, AuditLog, Camera, ClipBlob, CartItem, Customer, EdgeNode, IncidentClip,
-                     PosLock, PosTerminal, PosTransaction, Product, SecurityIncident, StoreSetting, User, utcnow)
+from .models import (BEHAVIORS, DEFAULT_SETTINGS, AuditLog, Camera, ClipBlob, CartItem, Customer, EdgeNode, FaceProfile,
+                     IncidentClip, PosLock, PosTerminal, PosTransaction, Product, SecurityIncident, StoreSetting, User, utcnow)
 from .security import Staff, check_pin, current_staff, make_token, read_token, require, verify_edge
 
 log = logging.getLogger("retailguard")
@@ -137,7 +139,26 @@ SETTING_RULES = {
     "threshold.CONCEALMENT": (float, 0.3, 0.99), "threshold.DAMAGE": (float, 0.3, 0.99),
     "buffer.pre_s": (float, 1, 15), "buffer.post_s": (float, 1, 15), "cooldown_s": (float, 5, 600),
     "window_frames": (int, 10, 90), "clip_retention_days": (int, 1, 365),
+    "face.enabled": (int, 0, 1), "face.signage_confirmed": (int, 0, 1), "face.match_threshold": (float, 0.2, 0.9),
+    "face.retention_days": (int, 1, 365), "face.watch_retention_days": (int, 1, 730), "face.watch_alerts": (int, 0, 1),
 }
+
+
+class FaceIn(BaseModel):
+    camera_code: str | None = Field(None, max_length=30)
+    track_id: int | None = None
+    embedding: str = Field(max_length=8000, description="base64 float32 face embedding (128 values for SFace)")
+    model: str = Field("sface", max_length=40)
+    quality: float | None = None
+
+
+class WatchIn(BaseModel):
+    watch: bool
+    reason: str | None = Field(None, max_length=500)
+
+
+class EraseIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500, description="e.g. 'customer asked at the counter'")
 
 
 # ---------------------------------------------------------------- app factory
@@ -171,7 +192,15 @@ def create_app(bus: Bus = None) -> FastAPI:
             except Exception as e:      # pragma: no cover
                 log.warning("watchdog: %s", e)
 
+    last_face_purge = [0.0]
+
     def _mark_offline():
+        if time.time() - last_face_purge[0] > 600:          # face retention, every 10 minutes
+            last_face_purge[0] = time.time()
+            with dbm.session_scope() as s:
+                n = faces.purge(s)
+                if n:
+                    log.info("face retention: %d visitor profiles deleted", n)
         with dbm.session_scope() as s:
             cut = utcnow() - timedelta(seconds=15)
             for c in s.scalars(sa.select(Camera).where(Camera.status != "OFFLINE")):
@@ -182,8 +211,9 @@ def create_app(bus: Bus = None) -> FastAPI:
     app = FastAPI(
         title="Retail Guard: Smart Retail Security & POS Interlock API", version="2.0.0", lifespan=lifespan,
         description="Edge CV incidents, POS billing holds pending staff review, live alerts. "
-                    "The system flags; a person decides. No faces are stored.",
-        openapi_tags=[{"name": n} for n in ("auth", "incidents", "pos", "edge", "cameras", "system")])
+                    "The system flags; a person decides. No face images are stored; face recognition (off "
+                    "until the consent notice is confirmed) keeps only encrypted embeddings under visitor codes.",
+        openapi_tags=[{"name": n} for n in ("auth", "incidents", "pos", "edge", "cameras", "faces", "system")])
     app.state.bus = bus
     app.add_middleware(CORSMiddleware, allow_origins=[o for o in cfg.cors_origins.split(",") if o],
                        allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -414,6 +444,11 @@ def create_app(bus: Bus = None) -> FastAPI:
         s = svc.checkin(db, bus, body.customer_code, body.camera_code, body.track_id)
         return {"session_id": s.id}
 
+    @app.post("/api/edge/faces", tags=["edge", "faces"],
+              summary="Face embedding of one person track (no image): match or create a visitor profile")
+    def edge_face(body: FaceIn, node: str = Depends(verify_edge), db: Session = Depends(get_db)):
+        return faces.observe(db, bus, body.camera_code, body.track_id, body.embedding, body.model, body.quality)
+
     @app.post("/api/edge/cart-events", tags=["edge"], summary="Camera saw a pick / put-back")
     def edge_cart(body: CartEventIn, node: str = Depends(verify_edge), db: Session = Depends(get_db)):
         it = svc.cart_event(db, bus, body.action, body.customer_code, body.track_id, body.sku, body.label,
@@ -550,6 +585,49 @@ def create_app(bus: Bus = None) -> FastAPI:
                  "entity_id": a.entity_id, "details": a.details}
                 for a in db.scalars(sa.select(AuditLog).order_by(AuditLog.id.desc()).limit(limit))]
 
+    # ------------------------------------------------------------ face recognition (visitors)
+    @app.get("/api/faces", tags=["faces"], summary="Recognised visitors (SUPERVISOR+): pseudonymous codes, no images")
+    def list_faces(watch: bool | None = Query(None), q: str | None = Query(None, max_length=40),
+                   limit: int = Query(100, ge=1, le=500), staff: Staff = Depends(require("SUPERVISOR")),
+                   db: Session = Depends(get_db)):
+        st = svc.store(db)
+        cfg_s = svc.settings(db, st.id)
+        qy = sa.select(FaceProfile)
+        if watch is not None:
+            qy = qy.where(FaceProfile.watch.is_(watch))
+        if q:
+            qy = qy.outerjoin(Customer, Customer.id == FaceProfile.customer_id).where(sa.or_(
+                FaceProfile.visitor_code.ilike(f"%{q}%"), Customer.external_code.ilike(f"%{q}%")))
+        total = db.scalar(sa.select(sa.func.count()).select_from(qy.subquery()))
+        rows = db.scalars(qy.order_by(FaceProfile.last_seen_at.desc()).limit(limit))
+        today = utcnow() - timedelta(hours=24)
+        return {"enabled": faces.enabled(cfg_s), "total": total,
+                "watchlist": db.scalar(sa.select(sa.func.count(FaceProfile.id)).where(FaceProfile.watch.is_(True))),
+                "seen_24h": db.scalar(sa.select(sa.func.count(FaceProfile.id)).where(FaceProfile.last_seen_at >= today)),
+                "retention_days": cfg_s["face.retention_days"],
+                "watch_seen": faces.recent_watch(db),
+                "visitors": [faces.profile_dict(p, db) for p in rows]}
+
+    @app.get("/api/faces/{code}", tags=["faces"], summary="One visitor: visits, cameras, incidents (viewing is audited)")
+    def get_face(code: str, staff: Staff = Depends(require("SUPERVISOR")), db: Session = Depends(get_db)):
+        p = faces.by_code(db, code)
+        svc.audit(db, staff.username, "face.view", "face_profile", code, None, actor_id=staff.id)
+        return faces.profile_dict(p, db, full=True)
+
+    @app.post("/api/faces/{code}/watch", tags=["faces"],
+              summary="Put a visitor on / off the watchlist (reason required). A match only alerts staff.")
+    def watch_face(code: str, body: WatchIn, staff: Staff = Depends(require("SUPERVISOR")), db: Session = Depends(get_db)):
+        return faces.profile_dict(faces.set_watch(db, code, body.watch, body.reason, staff), db)
+
+    @app.post("/api/faces/{code}/erase", tags=["faces"], summary="Delete a visitor's face profile now (right to erasure)")
+    def erase_face(code: str, body: EraseIn, staff: Staff = Depends(require("SUPERVISOR")), db: Session = Depends(get_db)):
+        faces.erase(db, code, body.reason, staff)
+        return {"erased": code}
+
+    @app.post("/api/faces/erase-all", tags=["faces"], summary="Delete every face profile (ADMIN)")
+    def erase_all_faces(body: EraseIn, staff: Staff = Depends(require("ADMIN")), db: Session = Depends(get_db)):
+        return {"erased": faces.erase_all(db, staff, body.reason)}
+
     # ------------------------------------------------------------ store configuration
     @app.get("/api/config", tags=["system"], summary="Store, cameras, terminals and tunable settings")
     def get_config(staff: Staff = Depends(current_staff), db: Session = Depends(get_db)):
@@ -561,7 +639,9 @@ def create_app(bus: Bus = None) -> FastAPI:
                              "stream_url": c.stream_url, "is_entry": c.is_entry, "status": c.status}
                             for c in db.scalars(sa.select(Camera).order_by(Camera.floor, Camera.code))],
                 "terminals": [{"code": t.code, "name": t.name} for t in db.scalars(sa.select(PosTerminal))],
-                "privacy": {"customer_pii_allowed": cfg.allow_customer_pii, "faces_stored": False,
+                "privacy": {"customer_pii_allowed": cfg.allow_customer_pii, "face_images_stored": False,
+                            "face_recognition": faces.enabled(svc.settings(db, st.id)),
+                            "face_key_set": bool(os.environ.get("FACE_KEY")),
                             "lock_policy": "hold pending staff review"}}
 
     @app.put("/api/config/settings", tags=["system"], summary="Change thresholds / buffer / cooldown / lock policy (ADMIN)")
@@ -581,6 +661,11 @@ def create_app(bus: Bus = None) -> FastAPI:
                     raise HTTPException(422, "lock_on must be a subset of ['CONCEALMENT', 'DAMAGE']")
             else:
                 raise HTTPException(422, f"unknown setting {k}")
+            if k == "face.enabled" and v == 1:
+                signage = body.values.get("face.signage_confirmed", svc.settings(db, st.id)["face.signage_confirmed"])
+                if not int(signage):
+                    raise HTTPException(422, "Face recognition needs the consent notice first: put up the signage "
+                                             "at the entrance and confirm it (face.signage_confirmed = 1).")
             row = db.get(StoreSetting, (st.id, k))
             if row:
                 row.value, row.updated_by, row.updated_at = v, staff.id, utcnow()

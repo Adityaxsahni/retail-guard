@@ -9,6 +9,7 @@ alembic>=1.13
 redis>=5.0
 fakeredis>=2.23
 httpx>=0.27
+cryptography>=42           # AES-GCM for face embeddings at rest (server/faces.py)
 rapidfuzz>=3.6
 numpy>=1.24
 opencv-python-headless>=4.9,<5

@@ -85,7 +85,10 @@ export interface Incident {
   text: string;
   model_name: string | null;
   resolution_note: string | null;
+  /** Recognised visitor (face recognition on), else null. */
+  visitor_code?: string | null;
   // full view only
+  visitor?: Visitor;
   texts?: Record<AlertLang, string>;
   locks?: Lock[];
   audit?: AuditEntry[];
@@ -172,7 +175,7 @@ export interface StoreConfig {
   store: { code: string; name: string; city: string | null; timezone: string };
   settings: Record<string, number | string[]>;
   defaults: Record<string, number | string[]>;
-  privacy: { customer_pii_allowed: boolean; faces_stored: boolean; lock_policy: string };
+  privacy: { customer_pii_allowed: boolean; face_images_stored: boolean; face_recognition: boolean; face_key_set: boolean; lock_policy: string };
 }
 
 export interface CheckFlagResult {
@@ -193,4 +196,43 @@ export interface IncidentFilter {
   status?: IncidentStatus[];
   behavior?: Behavior[];
   ids?: number[];
+}
+
+/** A recognised visitor: pseudonymous code, no picture (face recognition, server/faces.py). */
+export interface Visitor {
+  visitor_code: string;
+  visit_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  customer_code: string | null;
+  watch: boolean;
+  watch_reason: string | null;
+  watch_at: string | null;
+  watch_by: string | null;
+  model: string;
+  incidents: number;
+}
+
+export interface VisitorDetail extends Visitor {
+  sightings: { at: string; camera: string | null; camera_code: string | null; track_id: number | null; similarity: number | null }[];
+  incident_list: { id: number; behavior_type: Behavior; status: IncidentStatus; resolution: Resolution; event_at: string }[];
+}
+
+export interface WatchSeen {
+  visitor_code: string;
+  seen_at: string;
+  reason: string | null;
+  camera: string | null;
+  camera_code: string | null;
+  track_id: number | null;
+}
+
+export interface VisitorList {
+  enabled: boolean;
+  total: number;
+  watchlist: number;
+  seen_24h: number;
+  retention_days: number;
+  watch_seen: WatchSeen[];
+  visitors: Visitor[];
 }

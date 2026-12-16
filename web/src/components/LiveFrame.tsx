@@ -95,8 +95,9 @@ const BONES: [number, number][] = [
 
 /** SVG overlay for one frame's detections. Scales like the picture under it (object-cover = slice). */
 export function SceneOverlay({ scene, layers, compact = false }: { scene: Scene; layers: Layers; compact?: boolean }) {
-  const s = Math.max(scene.w, 1) / 640; // stroke and text sizes in frame pixels
-  const fs = (compact ? 15 : 11) * s;
+  // stroke and text sizes in frame pixels; tiles show a 640 px frame at ~350 px, so draw ~1.8x
+  const s = (Math.max(scene.w, 1) / 640) * 1.8;
+  const fs = (compact ? 13 : 9) * s;
   return (
     <svg
       viewBox={`0 0 ${scene.w} ${scene.h}`}

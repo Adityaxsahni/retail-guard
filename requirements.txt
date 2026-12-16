@@ -35,6 +35,7 @@ alembic>=1.13             # database migrations
 redis>=5.0                # flag cache, pub/sub, frame streams
 fakeredis>=2.23           # in-process Redis stand-in for the laptop demo and tests
 httpx>=0.27               # edge -> API client, POS middleware, tests
+cryptography>=42          # AES-GCM for face embeddings at rest (server/faces.py)
 imageio-ffmpeg>=0.5       # ffmpeg binary for H.264 evidence clips (else OpenCV VP8 WebM)
 psutil>=5.9               # edge heartbeat CPU / memory
 

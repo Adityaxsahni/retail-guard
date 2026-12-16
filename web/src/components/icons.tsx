@@ -191,7 +191,7 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
-/** A stick figure from 17 keypoints, as the pose model sees a shopper (no face, ever). */
+/** A stick figure from 17 keypoints, as the pose model sees a shopper (no face landmarks). */
 export function SkeletonFigure({ className = "", reach = false }: { className?: string; reach?: boolean }) {
   const J = reach
     ? { h: [50, 16], n: [50, 28], ls: [40, 31], rs: [60, 31], le: [36, 46], re: [62, 46], lw: [42, 58], rw: [57, 60], lh: [43, 60], rh: [57, 60], lk: [42, 78], rk: [59, 78], la: [41, 95], ra: [61, 95] }

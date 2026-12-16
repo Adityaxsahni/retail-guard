@@ -28,6 +28,8 @@ services:
         generateValue: true
       - key: EDGE_SECRET
         generateValue: true
+      - key: FACE_KEY              # encrypts face embeddings at rest (server/faces.py)
+        generateValue: true
       - key: LIVE_CAMERAS
         value: event
       - key: CLIP_STORE

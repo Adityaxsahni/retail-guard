@@ -7,6 +7,155 @@ import { ArrowRightIcon, EyeOffIcon, GaugeIcon, HomeIcon, PersonIcon, ShieldIcon
 import { AppHead, ErrorNote, LangSwitch, LoadingNote } from "@/components/staff";
 import { Alert, Button, Chip, Input, Label, Spinner } from "@/components/ui";
 import { usePoll, useSession } from "@/lib/session";
+import type { StoreConfig } from "@/lib/types";
+
+export const CONSENT_NOTICE =
+  "CCTV with face recognition in use. This store recognises returning visitors to prevent theft. We keep a coded face template (not a photo) for up to {days} days after your last visit and never sell or share it. Staff, not the system, decide any action. To opt out or have your data deleted, ask at the billing counter.";
+
+/** Face recognition: off until the consent notice is confirmed; retention; watch alerts; erase all. */
+function FaceSettings({ cfg, admin, onSaved }: { cfg: StoreConfig; admin: boolean; onSaved: () => void }) {
+  const { backend, toast } = useSession();
+  const num = (k: string) => Number(cfg.settings[k] ?? cfg.defaults[k] ?? 0);
+  const [signage, setSignage] = useState(num("face.signage_confirmed") === 1);
+  const [threshold, setThreshold] = useState(String(num("face.match_threshold")));
+  const [days, setDays] = useState(String(num("face.retention_days")));
+  const [watchDays, setWatchDays] = useState(String(num("face.watch_retention_days")));
+  const [alerts, setAlerts] = useState(num("face.watch_alerts") === 1);
+  const [wipe, setWipe] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const on = num("face.enabled") === 1 && num("face.signage_confirmed") === 1;
+
+  async function save(values: Record<string, number>, done: string) {
+    if (!backend) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await backend.updateSettings(values);
+      toast(done);
+      onSaved();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="faces" className={`rounded-2xl bg-surface p-5 ${on ? "border-[1.5px] border-foreground" : "border border-border"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="faces" className="display text-3xl">
+          Face <em>recognition</em>
+        </h2>
+        <Chip tone={on ? "warning" : "tag"}>{on ? "on" : "off"}</Chip>
+      </div>
+      <p className="mt-1 text-sm text-ink-soft">
+        Recognises returning visitors from a coded face template (128 numbers, encrypted). No face picture is kept and frames leave the camera with heads blurred. A match only informs staff.
+      </p>
+      {!cfg.privacy.face_key_set && on && (
+        <div className="mt-3">
+          <Alert tone="warning">FACE_KEY is not set on the server, so the encryption key is derived from the login secret. Set FACE_KEY before a real deployment.</Alert>
+        </div>
+      )}
+      <div className="mt-4 rounded-xl bg-surface-2 p-4">
+        <p className="label-mono">consent notice for the entrance (DPDP Act 2023)</p>
+        <p className="mt-2 text-sm leading-relaxed">{CONSENT_NOTICE.replace("{days}", days || "30")}</p>
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1 size-4" checked={signage} disabled={!admin} onChange={(e) => setSignage(e.target.checked)} />
+          <span>This notice (in English and Hindi) is up at every entrance, before the first camera, and staff at billing can take opt-out and erasure requests.</span>
+        </label>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="fthr">Match threshold</Label>
+          <Input id="fthr" type="number" min={0.2} max={0.9} step={0.01} disabled={!admin} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+          <p className="meta mt-1">Cosine similarity. Higher = fewer wrong matches, more missed ones. default {String(cfg.defaults["face.match_threshold"])}</p>
+        </div>
+        <div>
+          <Label htmlFor="fdays">Keep visitors (days)</Label>
+          <Input id="fdays" type="number" min={1} max={365} step={1} disabled={!admin} value={days} onChange={(e) => setDays(e.target.value)} />
+          <p className="meta mt-1">Deleted after this many days without a visit.</p>
+        </div>
+        <div>
+          <Label htmlFor="fwdays">Keep watchlist (days)</Label>
+          <Input id="fwdays" type="number" min={1} max={730} step={1} disabled={!admin} value={watchDays} onChange={(e) => setWatchDays(e.target.value)} />
+          <p className="meta mt-1">Watchlisted profiles expire too.</p>
+        </div>
+        <label className="flex items-center gap-2 self-center text-sm">
+          <input type="checkbox" className="size-4" checked={alerts} disabled={!admin} onChange={(e) => setAlerts(e.target.checked)} />
+          Tell staff when a watchlisted visitor comes in
+        </label>
+      </div>
+      {err && (
+        <div className="mt-4">
+          <Alert>{err}</Alert>
+        </div>
+      )}
+      {admin && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button
+            disabled={busy}
+            onClick={() =>
+              save(
+                {
+                  "face.signage_confirmed": signage ? 1 : 0,
+                  "face.match_threshold": Number(threshold),
+                  "face.retention_days": Number(days),
+                  "face.watch_retention_days": Number(watchDays),
+                  "face.watch_alerts": alerts ? 1 : 0,
+                  ...(signage ? {} : { "face.enabled": 0 }),
+                },
+                "Face recognition settings saved",
+              )
+            }
+          >
+            {busy && <Spinner />} Save
+          </Button>
+          {on ? (
+            <Button variant="secondary" disabled={busy} onClick={() => save({ "face.enabled": 0 }, "Face recognition turned off")}>
+              Turn off
+            </Button>
+          ) : (
+            <Button variant="accent" disabled={busy || !signage} onClick={() => save({ "face.signage_confirmed": 1, "face.enabled": 1 }, "Face recognition turned on")}>
+              Turn on
+            </Button>
+          )}
+        </div>
+      )}
+      {admin && (
+        <div className="mt-5 border-t border-border pt-4">
+          <p className="label-mono">erase every visitor profile</p>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <Input value={wipe} onChange={(e) => setWipe(e.target.value)} placeholder="reason, e.g. stopping recognition" aria-label="Reason to erase all profiles" />
+            <Button
+              variant="danger"
+              disabled={busy || wipe.trim().length < 3}
+              onClick={async () => {
+                if (!backend) return;
+                setBusy(true);
+                setErr(null);
+                try {
+                  const r = await backend.eraseAllVisitors(wipe);
+                  toast(`${r.erased} visitor profiles erased`);
+                  setWipe("");
+                } catch (e) {
+                  setErr((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Erase all
+            </Button>
+          </div>
+        </div>
+      )}
+      <Link href="/app/visitors/" className="mt-4 inline-block text-sm font-semibold text-accent hover:underline">
+        Recognised visitors →
+      </Link>
+    </section>
+  );
+}
 
 const TUNABLE: { key: string; label: string; help: string; min: number; max: number; step: number; unit?: string }[] = [
   { key: "threshold.CONCEALMENT", label: "Concealment threshold", help: "Higher means fewer alerts and fewer false alarms.", min: 0.3, max: 0.99, step: 0.01 },
@@ -93,6 +242,7 @@ export function SettingsView() {
           <nav aria-label="More" className="overflow-hidden rounded-2xl border border-border bg-surface">
             {[
               { href: "/app/health/", icon: GaugeIcon, label: "System health", meta: "database, redis, edge boxes, storage" },
+              { href: "/app/visitors/", icon: PersonIcon, label: "Visitors", meta: "face recognition, watchlist, erasure" },
               { href: "/privacy/", icon: EyeOffIcon, label: "Privacy rules", meta: "what is stored, for how long" },
               { href: "/how-it-works/", icon: ShieldIcon, label: "How decisions work", meta: "incident life cycle" },
               { href: "/", icon: HomeIcon, label: "Website", meta: "retail guard home" },
@@ -175,6 +325,8 @@ export function SettingsView() {
             )}
           </section>
 
+          {cfg.data && <FaceSettings cfg={cfg.data} admin={admin} onSaved={() => { cfg.reload(); bump(); }} />}
+
           {cfg.data && (
             <section className="rounded-2xl border border-border bg-surface p-5">
               <p className="label-mono">hold policy and privacy</p>
@@ -194,8 +346,12 @@ export function SettingsView() {
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-3">
-                  <span className="text-ink-soft">Faces stored</span>
-                  <Chip tone="success">{cfg.data.privacy.faces_stored ? "yes" : "never"}</Chip>
+                  <span className="text-ink-soft">Face pictures stored</span>
+                  <Chip tone="success">{cfg.data.privacy.face_images_stored ? "yes" : "never"}</Chip>
+                </li>
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-ink-soft">Face recognition</span>
+                  <Chip tone={cfg.data.privacy.face_recognition ? "warning" : "tag"}>{cfg.data.privacy.face_recognition ? "on · encrypted embeddings" : "off"}</Chip>
                 </li>
                 <li className="flex items-center justify-between gap-3">
                   <span className="text-ink-soft">Customer names and phones</span>

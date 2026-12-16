@@ -65,6 +65,11 @@ class Sender(threading.Thread):
         while True:
             kind, args = self.q.get()
             try:
+                if kind == "face":                      # (payload, callback with the server's answer)
+                    r = self.client.face(args[0])
+                    args[1](r.json() if r is not None and r.status_code == 200 else None)
+                    self.sent += 1
+                    continue
                 r = getattr(self.client, kind)(*args) if kind != "cart_event" else self.client.cart_event(**args[0])
                 if r is not None and r.status_code >= 400:
                     log.warning("%s -> %s %s", kind, r.status_code, r.text[:200])
@@ -76,16 +81,20 @@ class Sender(threading.Thread):
             except Exception as e:
                 self.failed += 1
                 log.error("%s failed: %s", kind, e)
+                if kind == "face":
+                    args[1](None)                       # let the tracker try this person again later
 
 
 class CameraWorker(threading.Thread):
     def __init__(self, code, source, detector: BehaviorDetector, sender: Sender, settings, pose=None, sim=None,
-                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None, active=None, idle_fps=None, objects=None):
+                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None, active=None, idle_fps=None, objects=None,
+                 faces=None):
         super().__init__(daemon=True, name=f"cam-{code}")
         self.code, self.source, self.det, self.sender = code, source, detector, sender
         self.pose, self.sim, self.fps, self.push_every, self.loop = pose, sim, fps, 1.0 / push_fps, loop
         self.objects = objects                   # edge.objects.YoloObjects (real camera) or None
         self.held = {}                           # track id -> (ts, product name) last time seen holding one
+        self.faces = faces                       # edge.faces.FaceTracker, used only while the store has it on
         self.settings = settings
         self.ring = RingBuffer(settings["buffer.pre_s"])
         self.recorders: list[ClipRecorder] = []
@@ -154,6 +163,8 @@ class CameraWorker(threading.Thread):
                 people = self.pose(img)
             if objs is None:
                 objs = self.objects(img) if self.objects is not None else []
+            if self.faces is not None and self.face_on():
+                self.faces.update(ts, img, [p for p in people if p.track_id >= 0])   # before the blur, on the box
             img = blur_heads(img, people)               # everyone, even low-confidence detections
             people = [p for p in people if p.track_id >= 0]
             associate(objs, people)
@@ -189,14 +200,22 @@ class CameraWorker(threading.Thread):
             t_prev = ts
             for tid in [t for t, (seen, _) in self.held.items() if ts - seen > 10]:
                 self.held.pop(tid, None)
+            if self.faces is not None and self.face_on():
+                self.stats["face_ms"] = self.faces.latency_ms()
+                self.stats["recognised"] = sum(p.track_id in self.faces.result for p in people)
             self.stats.update(fps=round(ema or 0, 1), latency_ms=round(dt, 1), people=len(people), status="ONLINE",
                               **{k: v for k, v in counts(objs).items() if k != "held"},
                               stgcn_ms=self.det.latency_ms(), ring_frames=len(self.ring))
         self.stats["status"] = "OFFLINE"
 
+    def face_on(self):
+        s = self.settings
+        return bool(int(s.get("face.enabled", 0))) and bool(int(s.get("face.signage_confirmed", 0)))
+
     def _scene_for(self, small, img, ts, people, objs):
         """Boxes + keypoints in the pushed (possibly smaller) frame's pixels."""
-        sc = scene(people, objs, img.shape[1], img.shape[0], ts)
+        sc = scene(people, objs, img.shape[1], img.shape[0], ts,
+                   tags=self.faces.tags() if self.faces is not None and self.face_on() else None)
         f = small.shape[1] / img.shape[1]
         if f != 1:
             for p in sc["people"]:
@@ -255,6 +274,8 @@ class EdgeNode:
                                    if w0 else None, "action": w0.det.model_name if w0 else None,
                                    "objects": (getattr(w0.objects, "name", None) if w0 and w0.objects is not None
                                                else "simulator (drawn products and bags)" if w0 and w0.sim else None),
+                                   "faces": (getattr(w0.faces.engine, "model", None) if w0 and w0.faces is not None
+                                             else None),
                                    "trained_on": w0.det.meta.get("trained_on") if w0 else None},
                     "cameras": {w.code: w.stats for w in self.workers},
                     "stats": {**sys_stats, "queue": self.sender.q.qsize() if self.sender else None,
@@ -308,7 +329,7 @@ SIM_CAMERAS = [("CAM-G-ENTRY", "entry"), ("CAM-G-GROCERY", "grocery"), ("CAM-1-A
 
 def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAULT_MODEL, pose_weights=None,
           imgsz=960, loop=False, ambient=True, client=None, settings=None, event_driven=False, idle_fps=1.0, director=None,
-          object_weights="yolov8n.pt", object_every=3):
+          object_weights="yolov8n.pt", object_every=3, face_models=None):
     from server.models import DEFAULT_SETTINGS
     client = client or EdgeClient(api_url, secret, node)
     sender = Sender(client)
@@ -322,12 +343,16 @@ def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAU
             cams = [SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)]
             director = SimDirector(cams, ambient=ambient)
         cams = list(director.cams.values())
+        from .faces import FaceTracker, SimFaces
+        sim_faces = SimFaces({c.code: c for c in cams})
+        send_face = lambda payload, cb: sender.put("face", payload, cb)
         for c in cams:
             det = BehaviorDetector(model, cooldown_s=settings["cooldown_s"],
                                    thresholds={k.split(".")[1]: v for k, v in settings.items() if k.startswith("threshold.")})
             workers.append(CameraWorker(c.code, f"sim://{c.kind}", det, sender, dict(settings), sim=c,
                                         encode_pool=pool, active=c.busy if event_driven else None,
-                                        idle_fps=idle_fps, push_fps=4.0 if event_driven else 8.0))
+                                        idle_fps=idle_fps, push_fps=4.0 if event_driven else 8.0,
+                                        faces=FaceTracker(sim_faces, send_face, c.code)))
     else:
         from .pose import YoloPose
         pose = YoloPose(pose_weights or "yolov8n-pose.pt", imgsz=imgsz)
@@ -335,9 +360,16 @@ def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAU
         if object_weights:
             from .objects import YoloObjects
             objects = YoloObjects(object_weights, every=object_every)
+        faces = None
+        try:
+            from .faces import MODEL_DIR, FaceEngine, FaceTracker
+            faces = FaceTracker(FaceEngine(face_models or MODEL_DIR), lambda payload, cb: sender.put("face", payload, cb),
+                                camera)
+        except FileNotFoundError as e:
+            log.info("face recognition unavailable on this box (%s)", e)
         det = BehaviorDetector(model, cooldown_s=settings["cooldown_s"])
         workers.append(CameraWorker(camera, source, det, sender, dict(settings), pose=pose, loop=loop,
-                                    encode_pool=pool, objects=objects))
+                                    encode_pool=pool, objects=objects, faces=faces))
     return EdgeNode(client, workers, director, sender)
 
 

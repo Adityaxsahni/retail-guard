@@ -13,7 +13,7 @@ server stores it in **PostgreSQL**, caches a flag in **Redis**, pushes the alert
 interlock** puts the checkout **on hold pending staff review**. A supervisor watches the clip and decides:
 false alarm, item surrendered, customer pays, or escalate.
 
-**The system flags; a person decides.** No faces are stored, customers are known only by the pass code they scan,
+**The system flags; a person decides.** No face pictures are stored (optional face recognition keeps only encrypted templates, see docs/privacy.md), customers are known only by the pass code they scan,
 and no one is ever blocked automatically (India's DPDP Act 2023).
 
 ## Live
@@ -79,7 +79,10 @@ Without `STAFF_PINS` the development logins are `admin / 1111`, `supervisor / 22
 As admin, **Health -> commissioning walk-through** stages a scripted customer on the simulated cameras.
 
 **Real camera:** `python -m edge.worker --camera CAM-1-APPAREL --source rtsp://...` against a running server
-(see [docs/edge-pipeline.md](docs/edge-pipeline.md)).
+(see [docs/edge-pipeline.md](docs/edge-pipeline.md)). It runs YOLOv8-pose (people + 17 body points), YOLOv8
+(products and bags, `--object-weights yolov8n.pt` or your fine-tuned `best.pt`, every `--object-every 3` frames)
+and, once `python -m edge.faces download` has fetched the OpenCV face models and the store has turned it on,
+face recognition. The Cameras page draws people, products, bags and skeletons over the live picture.
 
 ## Common commands
 
@@ -88,6 +91,7 @@ python -m pytest tests -q                  # Python tests (TEST_DATABASE_URL=pos
 cd web && npm test && npm run lint && npm run typecheck
 python -m edge.train                       # ST-GCN + rules / RF / LSTM baselines -> results/edge_compare/table.md
 python -m edge.stgcn_np export models/stgcn.pt   # NumPy weights for servers without PyTorch
+python -m edge.faces download              # OpenCV YuNet + SFace face models (~39 MB) -> models/faces/
 python -m server.history --days 7          # write store history into an empty database
 python -m pos.interlock C-1003 --sku ELE-CABLE-C     # console till against the API
 python scripts/gen_docs.py && mkdocs serve # docs site
@@ -120,7 +124,11 @@ event-driven, 0.93 full) are tuned for its simulated cameras.
 
 ## Privacy
 
-* Heads are blurred on the edge box before any frame or clip leaves it; no face is stored or matched.
+* Heads are blurred on the edge box before any frame or clip leaves it; no face picture is stored.
+* Face recognition (added 16 Dec 2026, off until the store confirms its consent notice): the edge sends a 128-number
+  SFace embedding per person, the server keeps it AES-GCM encrypted under a visitor code (V-00042), deletes it
+  30 days after the last visit or on request, and a watchlist match only notifies staff. See docs/privacy.md for
+  the DPDP consent gap that remains.
 * Customers are a pass code only. Name and phone columns stay empty unless `ALLOW_CUSTOMER_PII` is set with written consent.
 * An alert never blocks anyone: it holds one checkout until a person decides, and every decision, hold, override
   and settings change is in the audit log.

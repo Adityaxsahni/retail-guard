@@ -112,8 +112,9 @@ def associate(objs, people, min_kpt_conf=0.3):
     return objs
 
 
-def scene(people, objs, w, h, ts=None, kpt_conf=0.3):
-    """Compact JSON-ready dict for one live frame (coordinates in that frame's pixels, 1 decimal)."""
+def scene(people, objs, w, h, ts=None, kpt_conf=0.3, tags=None):
+    """Compact JSON-ready dict for one live frame (coordinates in that frame's pixels, 1 decimal).
+    tags: track id -> {"visitor": "V-00012", "watch": bool} from face recognition, when on."""
     r = lambda a: [round(float(x), 1) for x in a]
     out = {"w": int(w), "h": int(h), "people": [], "objects": []}
     if ts is not None:
@@ -129,6 +130,8 @@ def scene(people, objs, w, h, ts=None, kpt_conf=0.3):
             # the head is blurred and the overlay draws no face landmarks.
             "kpts": [None if i < 5 or k[i, 2] < kpt_conf else r(k[i, :2]) for i in range(17)],
         })
+        if tags and p.track_id in tags:
+            out["people"][-1].update(tags[p.track_id])
     for o in objs:
         d = {"label": o.label, "name": o.name, "box": r(o.box), "score": round(float(o.score), 2)}
         if o.track_id >= 0:
