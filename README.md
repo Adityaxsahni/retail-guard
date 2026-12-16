@@ -49,7 +49,7 @@ frame of every camera, as an in-store edge box does; that needs about one CPU co
 | POS integration | `pos/` + `server/services.py` | interlock client for billing software, HTTP 423 hold, override with reason, cart-vs-bill check |
 | Website + staff app | `web/` | Next.js 16 + Tailwind 4 static export served by the API, PWA |
 | NLP | `nlp/` | alert text (en / hi / hinglish), plain-language incident search, product-name NER + fuzzy matching |
-| Classical vs deep | `edge/train.py`, `cv/` | rules vs random forest vs LSTM vs ST-GCN; v1 OpenCV / YOLOv8 / MediaPipe baselines |
+| Classical vs deep | `edge/train.py`, `edge/train_real.py`, `edge/compare_real.py`, `cv/` | rules vs random forest vs LSTM vs ST-GCN vs pretrained STG-NF, on real CCTV (PoseLift) and synthetic data; v1 OpenCV / YOLOv8 / MediaPipe baselines |
 | Hosted store | `server/live.py`, `server/history.py`, `render.yaml` | simulated cameras + shoppers + shift lead for a cloud deployment, store history backfill, Render blueprint |
 | Docs | `docs/` (MkDocs) | architecture, data flow, edge pipeline, POS, NLP, privacy, deployment, testing, limitations; API, schema, ER generated from code |
 
@@ -87,6 +87,8 @@ As admin, **Health -> commissioning walk-through** stages a scripted customer on
 python -m pytest tests -q                  # Python tests (TEST_DATABASE_URL=postgresql+psycopg://... for PostgreSQL)
 cd web && npm test && npm run lint && npm run typecheck
 python -m edge.train                       # ST-GCN + rules / RF / LSTM baselines -> results/edge_compare/table.md
+python -m edge.train_real                  # real CCTV (PoseLift, see docs/real-data.md): CV + fine-tuned models/stgcn.pt
+python -m edge.compare_real                # + pretrained STG-NF (bash scripts/get_stgnf.sh) -> results/real_poselift/table.md
 python -m edge.stgcn_np export models/stgcn.pt   # NumPy weights for servers without PyTorch
 python -m server.history --days 7          # write store history into an empty database
 python -m pos.interlock C-1003 --sku ELE-CABLE-C     # console till against the API
@@ -102,21 +104,30 @@ Key Value (Redis) from [render.yaml](render.yaml).
 
 ## Results (and what they do not mean)
 
-Keypoint action recognition, 900 test windows ([full table](results/edge_compare/table.md)):
+**On real store CCTV** ([PoseLift](https://github.com/TeCSAR-UNCC/PoseLift), WACV 2025: 151 videos, 41 with
+shoplifting, pose only, 5-fold cross-validation by video; [full table](results/real_poselift/table.md),
+[how and why](docs/real-data.md)):
 
-| Method | Accuracy | False alarm rate | Noisy-keypoint accuracy |
-|---|---|---|---|
-| Classical rules (2 thresholds) | 67.1% | 16.3% | 36.4% |
-| Random forest (40 motion features) | 95.8% | 7.3% | 87.4% |
-| LSTM (2x96) | 94.3% | 9.0% | 90.6% |
-| **ST-GCN (COCO-17 graph)** | **98.6%** | **3.7%** | **96.3%** |
+| Method | Balanced acc. | False alarm rate | Frame AUC | Thefts caught at <= 5 false alerts/h |
+|---|---|---|---|---|
+| Classical rules (hand-written) | 48.5% | 11.5% | 0.491 | 0/41 |
+| Random forest (40 motion features) | 51.2% | 0.3% | 0.724 | 0/41 |
+| LSTM | 63.7% | 15.1% | 0.720 | 3/41 |
+| ST-GCN, synthetic data only (before) | 43.2% | 65.4% | 0.619 | 0/41 |
+| **ST-GCN fine-tuned on PoseLift (deployed)** | **69.6%** | **5.5%** | 0.711 | **7/41** |
+| STG-NF, pretrained (ICCV 2023), no PoseLift training | - | - | **0.785** | 2/41 |
 
-**These numbers come from synthetic stick-figure keypoints**, because no public retail skeleton dataset or weights
-exist. They show that the pipeline works end to end. They say nothing about real shoplifting footage. On a real
-walking video the model raised false alarms (3 in about 80 s with size and joint gating). Before use in a shop,
-retrain on labelled clips from that shop: `python -m edge.extract` then
-`python -m edge.train --data data/processed/keypoints.npz`. The hosted store's detection thresholds (0.85
-event-driven, 0.93 full) are tuned for its simulated cameras.
+The model trained only on synthetic stick figures fails on real footage. Fine-tuning it on real CCTV cuts the
+false alarm rate from 65% to 5.5% per 2 s window, and the pretrained STG-NF beats the PoseLift paper's own
+STG-NF result (0.675). Pose alone still flags only a minority of real thefts at an alert rate a shop can live
+with, so an alert holds the checkout for staff to check, and is read together with the cart-vs-bill mismatch.
+Real cameras use this real-data model (`models/stgcn.npz`); the hosted store's simulated cameras keep the synthetic
+model (`models/stgcn_sim.npz`), because neither transfers to the other's footage. For real cameras set
+`threshold.CONCEALMENT` to about 0.95. The hosted store's thresholds (0.85 event-driven,
+0.93 full) are tuned for its simulated cameras.
+
+On synthetic stick figures (pipeline check only, [table](results/edge_compare/table.md)) ST-GCN scores 98.6%;
+that number says the code works, not that the method works in a shop.
 
 ## Privacy
 

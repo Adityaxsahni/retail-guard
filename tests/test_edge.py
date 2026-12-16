@@ -70,7 +70,7 @@ def test_blur_heads_only_touches_heads():
     assert head > 20 and feet == 0
 
 
-@pytest.mark.skipif(not (ROOT / "models" / "stgcn.pt").is_file(), reason="run python -m edge.train first")
+@pytest.mark.skipif(not (ROOT / "models" / "stgcn_sim.pt").is_file(), reason="run python -m edge.train first")
 def test_detector_on_scripted_actors():
     from edge.detector import BehaviorDetector
     from edge.sim import SimCamera, SimDirector
@@ -79,7 +79,7 @@ def test_detector_on_scripted_actors():
     t0 = 10_000.0
     conceal = d.scenario("conceal", "C-1", "electronics", start=t0)
     normal = d.scenario("normal", "C-2", "electronics", start=t0 + 40)
-    det = BehaviorDetector(ROOT / "models" / "stgcn.pt", cooldown_s=30)
+    det = BehaviorDetector(ROOT / "models" / "stgcn_sim.pt", cooldown_s=30)     # simulated actors -> sim model
     events = []
     for i in range(int(80 * 15)):
         now = t0 + i / 15

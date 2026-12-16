@@ -345,7 +345,8 @@ def main(argv=None):
         from pathlib import Path
 
         from edge.worker import build
-        model = Path(os.environ.get("STGCN_MODEL", Path(__file__).resolve().parents[1] / "models" / "stgcn.npz"))
+        # simulated cameras -> the model trained on the simulator's synthetic actions (real-camera model: stgcn.npz)
+        model = Path(os.environ.get("STGCN_MODEL", Path(__file__).resolve().parents[1] / "models" / "stgcn_sim.npz"))
         node = build(f"http://127.0.0.1:{a.port}", cfg.edge_secret, os.environ.get("EDGE_NODE", "edge-01"), sim=True,
                      model=str(model), event_driven=mode == "event", director=director)
         node.start()

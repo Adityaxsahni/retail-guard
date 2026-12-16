@@ -16,6 +16,7 @@ nav:
   - Architecture: architecture.md
   - Anomaly data flow: data-flow.md
   - Edge pipeline (YOLOv8-pose + ST-GCN): edge-pipeline.md
+  - Real data (PoseLift) + pretrained STG-NF: real-data.md
   - POS integration: pos-interlock.md
   - NLP: nlp.md
   - Privacy (DPDP): privacy.md

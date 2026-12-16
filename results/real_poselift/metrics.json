@@ -1,0 +1,368 @@
+{
+ "data": {
+  "videos": 151,
+  "shoplifting_videos": 41,
+  "normal_videos": 110,
+  "frames": 96444,
+  "shoplifting_frames": 1534,
+  "minutes": 107.2,
+  "tracks": 644
+ },
+ "protocol": {
+  "data": "data/raw/poselift/Pickle_files",
+  "folds": 5,
+  "epochs": 12,
+  "hop_neg": 6,
+  "hop_pos": 1,
+  "hop_test": 3,
+  "synth": 300,
+  "pretrained": "models/stgcn_sim.pt (synthetic ST-GCN)",
+  "out": "results/real_poselift",
+  "models": "models",
+  "threads": 0,
+  "seed": 0,
+  "verbose": false,
+  "note": "cross-validation with folds=5; final model trained afterwards with the same settings on all videos"
+ },
+ "cv": {
+  "Classical rules (hand-written)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.8783,
+   "balanced_accuracy": 0.485,
+   "conceal_recall": 0.0848,
+   "false_alarm_rate": 0.1148,
+   "frame_auc": 0.4909,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 162,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 92.17
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 162,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 92.17
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 162,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 92.17
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 162,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 92.17
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 162,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 92.17
+    }
+   }
+  },
+  "Random forest (40 hand-crafted features)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.9887,
+   "balanced_accuracy": 0.5119,
+   "conceal_recall": 0.0268,
+   "false_alarm_rate": 0.0029,
+   "frame_auc": 0.7236,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 0,
+     "catch_rate": 0.0,
+     "false_alerts": 6,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 3.41
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 0,
+     "catch_rate": 0.0,
+     "false_alerts": 1,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 0.57
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 0,
+     "catch_rate": 0.0,
+     "false_alerts": 1,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 0.57
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 0,
+     "catch_rate": 0.0,
+     "false_alerts": 1,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 0.57
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 0,
+     "catch_rate": 0.0,
+     "false_alerts": 0,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 0.0
+    }
+   }
+  },
+  "LSTM (from scratch)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.8457,
+   "balanced_accuracy": 0.6367,
+   "conceal_recall": 0.3839,
+   "false_alarm_rate": 0.1506,
+   "frame_auc": 0.7202,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 14,
+     "catch_rate": 0.3415,
+     "false_alerts": 207,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 117.77
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 11,
+     "catch_rate": 0.2683,
+     "false_alerts": 112,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 63.72
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 8,
+     "catch_rate": 0.1951,
+     "false_alerts": 87,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 49.5
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 8,
+     "catch_rate": 0.1951,
+     "false_alerts": 57,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 32.43
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 7,
+     "catch_rate": 0.1707,
+     "false_alerts": 25,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 14.22
+    }
+   }
+  },
+  "ST-GCN (from scratch)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.9106,
+   "balanced_accuracy": 0.6429,
+   "conceal_recall": 0.3705,
+   "false_alarm_rate": 0.0847,
+   "frame_auc": 0.7416,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 10,
+     "catch_rate": 0.2439,
+     "false_alerts": 195,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 110.95
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 6,
+     "catch_rate": 0.1463,
+     "false_alerts": 51,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 29.02
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 5,
+     "catch_rate": 0.122,
+     "false_alerts": 28,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 15.93
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 4,
+     "catch_rate": 0.0976,
+     "false_alerts": 14,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 7.97
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 3,
+     "catch_rate": 0.0732,
+     "false_alerts": 12,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 6.83
+    }
+   }
+  },
+  "ST-GCN (fine-tuned from our synthetic model)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.9409,
+   "balanced_accuracy": 0.6958,
+   "conceal_recall": 0.4464,
+   "false_alarm_rate": 0.0548,
+   "frame_auc": 0.7114,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 10,
+     "catch_rate": 0.2439,
+     "false_alerts": 239,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 135.98
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 5,
+     "catch_rate": 0.122,
+     "false_alerts": 55,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 31.29
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 5,
+     "catch_rate": 0.122,
+     "false_alerts": 31,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 17.64
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 5,
+     "catch_rate": 0.122,
+     "false_alerts": 17,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 9.67
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 5,
+     "catch_rate": 0.122,
+     "false_alerts": 5,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 2.84
+    }
+   }
+  },
+  "ST-GCN synthetic only (current model, no real data)": {
+   "windows": 26043,
+   "positive_windows": 224,
+   "accuracy": 0.3474,
+   "balanced_accuracy": 0.4319,
+   "conceal_recall": 0.1518,
+   "false_alarm_rate": 0.6541,
+   "frame_auc": 0.6194,
+   "detector": {
+    "0.5": {
+     "threshold": 0.5,
+     "shoplifting_videos": 41,
+     "caught": 20,
+     "catch_rate": 0.4878,
+     "false_alerts": 412,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 234.41
+    },
+    "0.7": {
+     "threshold": 0.7,
+     "shoplifting_videos": 41,
+     "caught": 18,
+     "catch_rate": 0.439,
+     "false_alerts": 404,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 229.86
+    },
+    "0.8": {
+     "threshold": 0.8,
+     "shoplifting_videos": 41,
+     "caught": 16,
+     "catch_rate": 0.3902,
+     "false_alerts": 387,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 220.19
+    },
+    "0.9": {
+     "threshold": 0.9,
+     "shoplifting_videos": 41,
+     "caught": 15,
+     "catch_rate": 0.3659,
+     "false_alerts": 356,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 202.55
+    },
+    "0.95": {
+     "threshold": 0.95,
+     "shoplifting_videos": 41,
+     "caught": 11,
+     "catch_rate": 0.2683,
+     "false_alerts": 312,
+     "normal_hours": 1.758,
+     "false_alerts_per_hour": 177.52
+    }
+   }
+  }
+ },
+ "latency_ms_torch": 3.63,
+ "latency_ms_numpy": 5.21,
+ "params": 502683
+}

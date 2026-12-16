@@ -1,7 +1,8 @@
 # Retail Guard store server: API + staff app/website + (optionally) the simulated store.
 #   docker build -t retail-guard .
 #   docker run -p 7860:7860 -e STAFF_PINS=admin:123456,supervisor:234567,cashier:345678 retail-guard
-# No PyTorch in this image: the ST-GCN runs from models/stgcn.npz in NumPy (edge/stgcn_np.py), ~200 MB RAM.
+# No PyTorch in this image: the ST-GCN runs from models/stgcn_sim.npz (simulated cameras) or models/stgcn.npz
+# (real cameras) in NumPy (edge/stgcn_np.py), ~200 MB RAM.
 # Render: see render.yaml (PORT is set by the host).
 
 # ---- 1. build the Next.js website + staff app to static files

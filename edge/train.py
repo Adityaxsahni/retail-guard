@@ -4,7 +4,7 @@
     python -m edge.train --data data/processed/keypoints.npz   # your own clips (python -m edge.extract)
 
 Writes
-    models/stgcn.pt, models/lstm.pt, models/rf.pkl, models/rules.json
+    models/stgcn_sim.pt (synthetic; models/stgcn.pt with --data), models/lstm.pt, models/rf.pkl, models/rules.json
     results/edge_compare/metrics.json and table.md: classical rules vs random forest
         (hand-crafted features) vs LSTM vs ST-GCN: accuracy, macro F1, false alarm
         rate, recall per class, CPU latency per window, parameters.
@@ -186,7 +186,7 @@ def main(argv=None):
 
     # 3. LSTM, 4. ST-GCN
     for name, M, fname in (("LSTM (2x96, keypoints)", LSTMBaseline, "lstm.pt"),
-                           ("ST-GCN (COCO-17 graph, 6 blocks)", STGCN, "stgcn.pt")):
+                           ("ST-GCN (COCO-17 graph, 6 blocks)", STGCN, "stgcn.pt" if a.data else "stgcn_sim.pt")):
         print(f"training {name}")
         model = train_net(M(), Xtr, ytr, Xva, yva, a.epochs)
         save(model, mdir / fname, {"classes": CLASSES, "T": int(Xtr.shape[1]), "trained_on": source,
