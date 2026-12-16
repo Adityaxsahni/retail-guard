@@ -24,6 +24,14 @@ def _load_dotenv(path=ROOT / ".env"):
 _load_dotenv()
 
 
+def _db_url(url):
+    """Managed hosts hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the psycopg 3 driver named."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def _bool(name, default):
     v = os.environ.get(name)
     return default if v is None else v.strip().lower() in ("1", "true", "yes", "on")
@@ -32,8 +40,8 @@ def _bool(name, default):
 @dataclass
 class Settings:
     # PostgreSQL in the real setup; a SQLite file when unset so the demo runs anywhere.
-    database_url: str = field(default_factory=lambda: os.environ.get(
-        "DATABASE_URL", f"sqlite:///{(ROOT / 'data' / 'processed' / 'retailguard.db').as_posix()}"))
+    database_url: str = field(default_factory=lambda: _db_url(os.environ.get(
+        "DATABASE_URL", f"sqlite:///{(ROOT / 'data' / 'processed' / 'retailguard.db').as_posix()}")))
     # redis://host:6379/0. "fake" = in-process fakeredis (single process only, tests).
     redis_url: str = field(default_factory=lambda: os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"))
     # Shared secret the edge workers sign webhooks with (HMAC-SHA256).
@@ -44,6 +52,8 @@ class Settings:
     # Where 10 s incident clips are stored (object storage stand-in).
     media_dir: Path = field(default_factory=lambda: Path(os.environ.get("MEDIA_DIR", ROOT / "data" / "media")))
     store_code: str = os.environ.get("STORE_CODE", "BLR-01")
+    # "disk" (MEDIA_DIR) or "db" (clip bytes in the database: hosts with no persistent disk)
+    clip_store: str = field(default_factory=lambda: os.environ.get("CLIP_STORE", "disk").strip().lower())
     # Seed demo users / store / cameras on first start.
     seed_demo: bool = field(default_factory=lambda: _bool("SEED_DEMO", True))
     # The spec lists name/phone on customers. We keep the columns (NULL) but the

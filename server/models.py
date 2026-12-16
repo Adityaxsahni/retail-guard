@@ -258,6 +258,13 @@ class IncidentClip(Base):
     incident: Mapped[SecurityIncident] = relationship(back_populates="clips")
 
 
+class ClipBlob(Base):
+    """Clip bytes kept in the database (CLIP_STORE=db) for hosts without a persistent disk."""
+    __tablename__ = "clip_blobs"
+    clip_id: Mapped[int] = mapped_column(sa.ForeignKey("incident_clips.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(sa.LargeBinary)
+
+
 class PosTerminal(Base):
     __tablename__ = "pos_terminals"
     __table_args__ = (enum_check("state", TERMINAL_STATE),)

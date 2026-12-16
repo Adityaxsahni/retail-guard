@@ -3,7 +3,7 @@
 **Low-cost theft and unscanned-item checks for small Indian stores, using the CCTV they already have.**
 
 [![CI](https://github.com/Adityaxsahni/retail-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/Adityaxsahni/retail-guard/actions/workflows/ci.yml)
-[![Deploy](https://github.com/Adityaxsahni/retail-guard/actions/workflows/deploy.yml/badge.svg)](https://github.com/Adityaxsahni/retail-guard/actions/workflows/deploy.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Adityaxsahni/retail-guard)
 
 An edge box watches each camera with **YOLOv8-pose + ByteTrack** and classifies 2-second body-keypoint windows
 with an **ST-GCN** graph network (normal, concealing an item, damaging an item). On a detection it sends a signed
@@ -18,14 +18,18 @@ and no one is ever blocked automatically (India's DPDP Act 2023).
 
 ## Live
 
-The store server, website and staff app run on Hugging Face Spaces:
-**https://huggingface.co/spaces/** (link in the Deploy badge's latest run summary).
+The store server, website and staff app run on Render: **LIVE_URL**
+(free tier: after 15 minutes without visitors it sleeps, and the first visit takes about a minute to wake it).
 
 The hosted store, "Anand Super Mart, Bengaluru", has five **simulated** CCTV cameras and **simulated** shoppers,
 because a cloud server has no cameras attached. Everything that processes them is the real system: the edge
 pipeline (pose -> ST-GCN -> ring buffer -> signed webhook -> clip upload), the API, the database rules, the till
 holds, the NLP alert text and search. A fresh server starts with a week of store history written through the same
-rules. Staff logins are given out by the store admin.
+rules, and fills in the hours it was asleep. Staff logins are given out by the store admin.
+
+On the free server (0.1 CPU) the edge node runs **event-driven**: cameras send a snapshot every second and run at
+full rate (15 fps pose -> ST-GCN) only while a customer is acting in view. `LIVE_CAMERAS=full` classifies every
+frame of every camera, as an in-store edge box does; that needs about one CPU core.
 
 | | |
 |---|---|
@@ -46,7 +50,7 @@ rules. Staff logins are given out by the store admin.
 | Website + staff app | `web/` | Next.js 16 + Tailwind 4 static export served by the API, PWA |
 | NLP | `nlp/` | alert text (en / hi / hinglish), plain-language incident search, product-name NER + fuzzy matching |
 | Classical vs deep | `edge/train.py`, `cv/` | rules vs random forest vs LSTM vs ST-GCN; v1 OpenCV / YOLOv8 / MediaPipe baselines |
-| Hosted store | `server/live.py`, `server/history.py` | simulated cameras + shoppers + shift lead for a cloud deployment, store history backfill |
+| Hosted store | `server/live.py`, `server/history.py`, `render.yaml` | simulated cameras + shoppers + shift lead for a cloud deployment, store history backfill, Render blueprint |
 | Docs | `docs/` (MkDocs) | architecture, data flow, edge pipeline, POS, NLP, privacy, deployment, testing, limitations; API, schema, ER generated from code |
 
 ## Run it
@@ -83,13 +87,18 @@ As admin, **Health -> commissioning walk-through** stages a scripted customer on
 python -m pytest tests -q                  # Python tests (TEST_DATABASE_URL=postgresql+psycopg://... for PostgreSQL)
 cd web && npm test && npm run lint && npm run typecheck
 python -m edge.train                       # ST-GCN + rules / RF / LSTM baselines -> results/edge_compare/table.md
+python -m edge.stgcn_np export models/stgcn.pt   # NumPy weights for servers without PyTorch
 python -m server.history --days 7          # write store history into an empty database
 python -m pos.interlock C-1003 --sku ELE-CABLE-C     # console till against the API
 python scripts/gen_docs.py && mkdocs serve # docs site
 ```
 
 CI runs the Python tests on SQLite and PostgreSQL 16, lint + types + tests + build for the web app, and builds
-and smoke-tests the Docker image. Every push to `main` redeploys the Space.
+and smoke-tests the Docker image. Render redeploys on every push to `main`.
+
+**Deploy your own:** press *Deploy to Render* above, sign in with GitHub, and enter `STAFF_PINS`
+(`admin:...,supervisor:...,shiftlead:...,cashier:...,cashier2:...`). Render creates the web service, PostgreSQL and
+Key Value (Redis) from [render.yaml](render.yaml).
 
 ## Results (and what they do not mean)
 
@@ -106,8 +115,8 @@ Keypoint action recognition, 900 test windows ([full table](results/edge_compare
 exist. They show that the pipeline works end to end. They say nothing about real shoplifting footage. On a real
 walking video the model raised false alarms (3 in about 80 s with size and joint gating). Before use in a shop,
 retrain on labelled clips from that shop: `python -m edge.extract` then
-`python -m edge.train --data data/processed/keypoints.npz`. The hosted store's detection thresholds (0.93) are
-tuned for its simulated cameras.
+`python -m edge.train --data data/processed/keypoints.npz`. The hosted store's detection thresholds (0.85
+event-driven, 0.93 full) are tuned for its simulated cameras.
 
 ## Privacy
 

@@ -1,7 +1,8 @@
 # Retail Guard store server: API + staff app/website + (optionally) the simulated store.
 #   docker build -t retail-guard .
 #   docker run -p 7860:7860 -e STAFF_PINS=admin:123456,supervisor:234567,cashier:345678 retail-guard
-# The same image runs on Hugging Face Spaces (port 7860, non-root user 1000).
+# No PyTorch in this image: the ST-GCN runs from models/stgcn.npz in NumPy (edge/stgcn_np.py), ~200 MB RAM.
+# Render: see render.yaml (PORT is set by the host).
 
 # ---- 1. build the Next.js website + staff app to static files
 FROM node:22-bookworm-slim AS web
@@ -20,8 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libglib2
 RUN useradd -m -u 1000 app
 WORKDIR /app
 COPY requirements-server.txt .
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir -r requirements-server.txt
+RUN pip install --no-cache-dir -r requirements-server.txt
 COPY --chown=app server/ server/
 COPY --chown=app edge/ edge/
 COPY --chown=app nlp/ nlp/
@@ -37,7 +37,7 @@ ENV PYTHONUNBUFFERED=1 \
     REDIS_URL=fake \
     MEDIA_DIR=/tmp/media \
     FRONTEND_DIR=/app/web/out \
-    LIVE_CAMERAS=1 \
+    LIVE_CAMERAS=full \
     LIVE_STORE=1 \
     HISTORY_DAYS=7
 EXPOSE 7860

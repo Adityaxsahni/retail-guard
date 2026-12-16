@@ -88,6 +88,7 @@ class Actor:
     plan: list                       # [(kind, params, duration_s)]
     start: float
     customer_code: str = None
+    watch: bool = False              # scripted action: an event-driven edge box processes this one at full rate
     events: list = field(default_factory=list)    # (offset_s, kind, payload) side effects (cart picks)
     fired: set = field(default_factory=set)
 
@@ -126,6 +127,11 @@ class SimCamera:
     def add(self, actor):
         with self.lock:
             self.actors.append(actor)
+
+    def busy(self, now, margin=1.0):
+        """Is a scripted customer in view (an event-driven edge box runs full rate then)?"""
+        with self.lock:
+            return any(a.watch and a.start - margin <= now <= a.end + margin for a in self.actors)
 
     def frame(self, now):
         """-> (BGR frame, [Person]) at time `now` (people's heads NOT blurred yet)."""
@@ -250,7 +256,7 @@ class SimDirector:
         mid = 320.0
         plan = [self._walk(-40, mid, y), ("act", {"at": np.float32([mid, y]), "steps": steps}, duration(steps) + 0.6),
                 self._walk(mid, W + 40, y)]
-        cam.add(Actor(tid, body, shirt, plan, t, code))
+        cam.add(Actor(tid, body, shirt, plan, t, code, watch=True))
         skus = SECTIONS.get(cam.kind, {}).get("skus") or SECTIONS["grocery"]["skus"]
         pick_at = t + plan[0][2] + sum(s["d"] for s in steps[:2])
         if kind in ("conceal", "normal", "damage"):

@@ -21,6 +21,7 @@ models/*
 !models/stgcn.pt
 !models/lstm.pt
 !models/rules.json
+!models/stgcn.npz
 runs/
 
 # Python

@@ -1,4 +1,5 @@
-# What the hosted store server needs: API + staff app + simulated edge node (no YOLO, no MediaPipe).
+# What the hosted store server needs: API + staff app + simulated edge node.
+# No PyTorch / YOLO / MediaPipe: the ST-GCN runs from models/stgcn.npz in NumPy.
 # Full research / training environment: requirements.txt
 fastapi>=0.110
 uvicorn[standard]>=0.29
@@ -14,4 +15,3 @@ opencv-python-headless>=4.9,<5
 pyyaml>=6.0
 tqdm>=4.66
 psutil>=5.9
-# torch (CPU) is installed from download.pytorch.org in the Dockerfile

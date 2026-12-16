@@ -7,7 +7,7 @@ What runs in this one process:
 * the FastAPI server and the built staff app / website (web/out), as `python -m server.serve`;
 * on a fresh database: the store, staff accounts (STAFF_PINS) and HISTORY_DAYS of trading
   history (server/history.py);
-* LIVE_CAMERAS=1: an edge node with five simulated CCTV cameras running the real edge
+* LIVE_CAMERAS=full|event|off: an edge node with five simulated CCTV cameras running the real edge
   pipeline (pose -> ST-GCN -> 10 s ring buffer -> signed webhook + clip upload) against this
   API, because a cloud host has no cameras attached;
 * LIVE_STORE=1: the shop floor. Customers come in, shop, and pay at the two tills through
@@ -211,28 +211,48 @@ class StoreFloor(threading.Thread):
 
 
 def prepare(cfg, bus):
-    """Fresh database: store + staff, live-camera tuning, and the store's recent history."""
+    """Store + staff, live-camera tuning, and the store's recent history (or the gap since the last activity)."""
+    from datetime import datetime, timezone
+
     from . import db as dbm
     from .history import backfill
-    from .models import Store, StoreSetting
+    from .models import PosTransaction, Store, StoreSetting
     from .seed import seed
     with dbm.session_scope() as s:
         seed(s)
-    if _env_bool("LIVE_CAMERAS", True):
+    if camera_mode() != "off":
         # Tuned on the simulated cameras: background shoppers score up to ~0.92 on the synthetic-trained
-        # ST-GCN. Only set once; an admin's later change in Settings wins.
+        # ST-GCN when every frame is classified (full). Event mode only classifies while a scripted customer
+        # is in view, so it can keep a lower bar. Only set once; an admin's later change in Settings wins.
+        th = 0.93 if camera_mode() == "full" else 0.85
         with dbm.session_scope() as s:
             st = s.scalar(sa.select(Store))
-            for k, v in (("threshold.CONCEALMENT", 0.93), ("threshold.DAMAGE", 0.93)):
+            for k, v in (("threshold.CONCEALMENT", th), ("threshold.DAMAGE", th)):
                 if s.get(StoreSetting, (st.id, k)) is None:
                     s.add(StoreSetting(store_id=st.id, key=k, value=v))
     days = int(os.environ.get("HISTORY_DAYS", "7"))
-    if days > 0:
-        t = time.time()
+    if days <= 0:
+        return
+    t = time.time()
+    with dbm.session_scope() as s:
+        n = backfill(s, bus, cfg.media_dir, days=days)
+    if n is None:       # existing store: fill the time the server was asleep
         with dbm.session_scope() as s:
-            n = backfill(s, bus, cfg.media_dir, days=days)
-        if n:
-            log.info("store history written in %.0f s: %s", time.time() - t, n)
+            last = s.scalar(sa.select(sa.func.max(PosTransaction.created_at)))
+        now = datetime.now(timezone.utc)
+        if last is not None and now - last > timedelta(hours=1):
+            with dbm.session_scope() as s:
+                n = backfill(s, bus, cfg.media_dir, since=max(last, now - timedelta(days=days)) + timedelta(minutes=5),
+                             until=now)
+    if n:
+        log.info("store history written in %.0f s: %s", time.time() - t, n)
+
+
+def camera_mode():
+    """LIVE_CAMERAS: full (every frame, like an edge box per camera), event (full rate only while a scripted
+    customer is in view, 1 fps snapshots otherwise: fits a 0.1-CPU free server), off."""
+    v = os.environ.get("LIVE_CAMERAS", "full").strip().lower()
+    return {"1": "full", "true": "full", "yes": "full", "0": "off", "false": "off", "no": "off"}.get(v, v)
 
 
 WALKTHROUGHS = {"conceal": "Staged concealment", "damage": "Staged damage", "normal": "Normal shopper",
@@ -293,32 +313,35 @@ def main(argv=None):
     cfg = get_settings()
     app = create_app()
     bus = app.state.bus
-    prepare(cfg, bus)
+    mode = camera_mode()
+    director = None
+    if mode != "off":
+        from edge.sim import SimCamera, SimDirector
+        from edge.worker import SIM_CAMERAS
+        director = SimDirector([SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)])
+        director.ambient_gap = (20.0, 45.0)
+        add_walkthrough_routes(app, director)
 
-    server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_level="info", access_log=False, proxy_headers=True,
-                                           forwarded_allow_ips="*"))
+    server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_level="info", access_log=False,
+                                           proxy_headers=True, forwarded_allow_ips="*"))
     th = threading.Thread(target=server.run, daemon=True, name="api")
     th.start()
     for _ in range(300):
         if server.started:
             break
         time.sleep(0.1)
+    prepare(cfg, bus)          # after the port is open: hosts wait for it, history can take a minute on a small CPU
 
-    node = director = None
-    if _env_bool("LIVE_CAMERAS", True):
+    node = None
+    if director is not None:
         from pathlib import Path
 
-        import torch
-        torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
-        from edge.worker import DEFAULT_MODEL, build
-        model = Path(os.environ.get("STGCN_MODEL", DEFAULT_MODEL))
+        from edge.worker import build
+        model = Path(os.environ.get("STGCN_MODEL", Path(__file__).resolve().parents[1] / "models" / "stgcn.npz"))
         node = build(f"http://127.0.0.1:{a.port}", cfg.edge_secret, os.environ.get("EDGE_NODE", "edge-01"), sim=True,
-                     model=str(model))
-        director = node.director
-        director.ambient_gap = (20.0, 45.0)
-        add_walkthrough_routes(app, director)
+                     model=str(model), event_driven=mode == "event", director=director)
         node.start()
-        log.info("edge node with %d simulated cameras running", len(node.workers))
+        log.info("edge node: %d simulated cameras, %s mode, model %s", len(node.workers), mode, model.name)
     floor = None
     if _env_bool("LIVE_STORE", True):
         floor = StoreFloor(bus, director, review_min=float(os.environ.get("SHIFT_REVIEW_MIN", "20")))

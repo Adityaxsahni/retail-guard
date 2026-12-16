@@ -1,19 +1,23 @@
 # Setup and deployment
 
-## Hosted (Hugging Face Spaces, free)
+## Hosted (Render, free)
 
-`.github/workflows/deploy.yml` pushes the server, models and staff app to a Docker Space named `retail-guard`
-on every push to `main` (`deploy/huggingface/push.py`). Repository secrets:
+[render.yaml](https://github.com/Adityaxsahni/retail-guard/blob/main/render.yaml) is a Render Blueprint: a free
+Docker web service running `python -m server.live`, a free PostgreSQL database and a free Key Value (Redis).
+Open `https://render.com/deploy?repo=https://github.com/Adityaxsahni/retail-guard`, sign in with GitHub, enter
+`STAFF_PINS` when asked, and apply. Render redeploys on every push to `main`.
 
-| Secret | What |
-|---|---|
-| `HF_TOKEN` | Hugging Face token with **write** access (Settings -> Access Tokens) |
-| `STAFF_PINS` | `admin:...,supervisor:...,cashier:...,cashier2:...,shiftlead:...`, copied to the Space as a secret |
+Settings in the blueprint: `LIVE_CAMERAS=event` (the free plan has 0.1 CPU: cameras send 1 snapshot/s and run the
+full 15 fps pose -> ST-GCN chain only while a customer acts in view), `CLIP_STORE=db` (the free disk is wiped on
+restart, so clips are kept in PostgreSQL), generated `TOKEN_SECRET` / `EDGE_SECRET`.
 
-The Space runs `python -m server.live`: SQLite in `/tmp` and in-process Redis (the free tier has no persistent
-disk, so a restart starts a fresh store with a new week of history), five simulated cameras and simulated
-shoppers. Free Spaces sleep after 48 hours without visitors; the first visit wakes them (about a minute).
-To keep data across restarts set a `DATABASE_URL` Space secret to a managed PostgreSQL (e.g. Neon free tier).
+Free-plan limits: the service sleeps after 15 minutes without visitors (the next visit wakes it in about a
+minute, and the store writes the activity of the hours it was asleep); free PostgreSQL expires after 30 days, so
+create a new database then, or set `DATABASE_URL` to another PostgreSQL (e.g. Neon). The image needs ~250 MB RAM
+in event mode. With a bigger machine set `LIVE_CAMERAS=full`.
+
+The same image runs anywhere Docker runs (`docker run -p 7860:7860 -e STAFF_PINS=... retail-guard`), including a
+Hugging Face Docker Space (needs a PRO account since 2026).
 
 ## Laptop (no Docker, no cameras)
 
@@ -56,8 +60,10 @@ docker compose up -d api edge-sim
 | `STAFF_PINS` | dev PINs | `user:pin,...` for admin, supervisor, shiftlead, cashier, cashier2 |
 | `STORE_CODE` / `STORE_NAME` / `STORE_CITY` | BLR-01 / Anand Super Mart / Bengaluru | store profile |
 | `HISTORY_DAYS` | 7 | `server.live`: days of store history written into an empty database |
-| `LIVE_CAMERAS` / `LIVE_STORE` | 1 / 1 | `server.live`: simulated cameras / simulated shoppers and shift lead |
+| `LIVE_CAMERAS` | `full` | `server.live`: `full`, `event` (0.1-CPU hosts) or `off` |
+| `LIVE_STORE` | 1 | `server.live`: simulated shoppers, tills and shift lead |
 | `SHIFT_REVIEW_MIN` | 20 | `server.live`: the shift lead reviews alerts nobody decided on after this long |
+| `CLIP_STORE` | `disk` | `db` keeps clip bytes in the database (hosts without a persistent disk) |
 | `ALLOW_CUSTOMER_PII` | `false` | see Privacy |
 | `CORS_ORIGINS` | localhost:3000 | for `npm run dev` |
 

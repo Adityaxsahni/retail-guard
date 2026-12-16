@@ -35,7 +35,12 @@ from .ring_buffer import ClipRecorder, RingBuffer, blur_heads
 
 log = logging.getLogger("edge")
 ROOT = Path(__file__).resolve().parents[1]
+# PyTorch checkpoint when PyTorch is installed, else the NumPy export (python -m edge.stgcn_np export ...)
 DEFAULT_MODEL = ROOT / "models" / "stgcn.pt"
+try:
+    import torch  # noqa: F401
+except ImportError:
+    DEFAULT_MODEL = ROOT / "models" / "stgcn.npz"
 VERSION = "2.0.0"
 
 
@@ -72,7 +77,7 @@ class Sender(threading.Thread):
 
 class CameraWorker(threading.Thread):
     def __init__(self, code, source, detector: BehaviorDetector, sender: Sender, settings, pose=None, sim=None,
-                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None):
+                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None, active=None, idle_fps=None):
         super().__init__(daemon=True, name=f"cam-{code}")
         self.code, self.source, self.det, self.sender = code, source, detector, sender
         self.pose, self.sim, self.fps, self.push_every, self.loop = pose, sim, fps, 1.0 / push_fps, loop
@@ -83,12 +88,15 @@ class CameraWorker(threading.Thread):
         self.stop_flag = threading.Event()
         self.stats = {"fps": 0.0, "latency_ms": None, "people": 0, "status": "OFFLINE", "events": 0}
         self._last_push = 0.0
+        # Event-driven mode (small servers): full rate only while active(ts) is true, else idle_fps
+        # snapshots with no classification.
+        self.active, self.idle_fps = active, idle_fps
 
     def frames(self):
         if self.sim is not None:
-            period = 1.0 / self.fps
             nxt = time.time()
             while not self.stop_flag.is_set():
+                period = 1.0 / (self.fps if self.active is None or self.active(time.time()) else self.idle_fps)
                 now = time.time()
                 if now < nxt:
                     time.sleep(nxt - now)
@@ -140,7 +148,8 @@ class CameraWorker(threading.Thread):
             self.ring.push(ts, img)
             for rec in self.recorders:
                 rec.feed(ts, img)
-            for ev in self.det.update(ts, people):
+            awake = self.active is None or self.active(ts)
+            for ev in (self.det.update(ts, people) if awake else []):
                 ev.update(camera_code=self.code, pre_event_s=self.settings["buffer.pre_s"],
                           post_event_s=self.settings["buffer.post_s"])
                 self.sender.put("incident", ev)
@@ -151,7 +160,7 @@ class CameraWorker(threading.Thread):
             for rec in [r for r in self.recorders if r.done(ts)]:
                 self.recorders.remove(rec)
                 self.pool.submit(self._finish_clip, rec)
-            if ts - self._last_push >= self.push_every:
+            if ts - self._last_push >= (self.push_every if awake else 1.0 / (self.idle_fps or 1.0)):
                 self._last_push = ts
                 small = img if img.shape[1] <= 640 else cv2.resize(img, (640, int(img.shape[0] * 640 / img.shape[1])))
                 ok, jpg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])
@@ -248,23 +257,26 @@ SIM_CAMERAS = [("CAM-G-ENTRY", "entry"), ("CAM-G-GROCERY", "grocery"), ("CAM-1-A
 
 
 def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAULT_MODEL, pose_weights=None,
-          imgsz=960, loop=False, ambient=True, client=None, settings=None):
+          imgsz=960, loop=False, ambient=True, client=None, settings=None, event_driven=False, idle_fps=1.0, director=None):
     from server.models import DEFAULT_SETTINGS
     client = client or EdgeClient(api_url, secret, node)
     sender = Sender(client)
     sender.start()
     settings = dict(settings or DEFAULT_SETTINGS)
     pool = ThreadPoolExecutor(2)
-    workers, director = [], None
+    workers = []
     if sim:
         from .sim import SimCamera, SimDirector
-        cams = [SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)]
-        director = SimDirector(cams, ambient=ambient)
+        if director is None:
+            cams = [SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)]
+            director = SimDirector(cams, ambient=ambient)
+        cams = list(director.cams.values())
         for c in cams:
             det = BehaviorDetector(model, cooldown_s=settings["cooldown_s"],
                                    thresholds={k.split(".")[1]: v for k, v in settings.items() if k.startswith("threshold.")})
             workers.append(CameraWorker(c.code, f"sim://{c.kind}", det, sender, dict(settings), sim=c,
-                                        encode_pool=pool))
+                                        encode_pool=pool, active=c.busy if event_driven else None,
+                                        idle_fps=idle_fps, push_fps=4.0 if event_driven else 8.0))
     else:
         from .pose import YoloPose
         pose = YoloPose(pose_weights or "yolov8n-pose.pt", imgsz=imgsz)

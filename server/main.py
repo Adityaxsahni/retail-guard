@@ -35,7 +35,7 @@ from . import db as dbm
 from . import services as svc
 from .bus import ALERTS, Bus
 from .config import get_settings
-from .models import (BEHAVIORS, DEFAULT_SETTINGS, AuditLog, Camera, CartItem, Customer, EdgeNode, IncidentClip,
+from .models import (BEHAVIORS, DEFAULT_SETTINGS, AuditLog, Camera, ClipBlob, CartItem, Customer, EdgeNode, IncidentClip,
                      PosLock, PosTerminal, PosTransaction, Product, SecurityIncident, StoreSetting, User, utcnow)
 from .security import Staff, check_pin, current_staff, make_token, read_token, require, verify_edge
 
@@ -302,6 +302,13 @@ def create_app(bus: Bus = None) -> FastAPI:
         c = next((c for c in reversed(i.clips) if c.status == "READY"), None)
         if not c:
             raise HTTPException(404, "clip not uploaded yet")
+        if c.storage_path.startswith("db:"):
+            blob = db.get(ClipBlob, c.id)
+            if not blob:
+                raise HTTPException(404, "clip data missing")
+            svc.audit(db, staff.username, "clip.viewed", "incident", i.id, actor_id=staff.id)
+            return Response(blob.data, media_type=c.mime_type or "video/mp4",
+                            headers={"Cache-Control": "private, max-age=600", "Accept-Ranges": "none"})
         p = (cfg.media_dir / c.storage_path).resolve()
         if not p.is_file() or cfg.media_dir.resolve() not in p.parents:
             raise HTTPException(404, "clip file missing")

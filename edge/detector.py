@@ -16,16 +16,36 @@ import uuid
 from collections import defaultdict, deque
 
 import numpy as np
-import torch
 
 from .skeleton import CLASSES, normalize, to_model_input
-from .stgcn import load
+
+
+def load_model(path):
+    """-> (callable numpy (N, 3, T, V, 1) -> logits, meta). .npz = NumPy ST-GCN (no PyTorch), else PyTorch."""
+    if str(path).endswith(".npz"):
+        from .stgcn_np import load
+        return load(path)
+    import torch
+
+    from .stgcn import load
+    model, meta = load(path)
+
+    def run(x):
+        with torch.no_grad():
+            return model(torch.tensor(x)).numpy()
+    return run, meta
+
+
+def softmax(z):
+    z = z - z.max(1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(1, keepdims=True)
 
 
 class BehaviorDetector:
     def __init__(self, model_path, fps=15, window=30, stride_s=0.4, k=2, n=3, thresholds=None, cooldown_s=30.0,
                  min_visible=0.5, min_height_px=110, min_arm_conf=0.45):
-        self.model, self.meta = load(model_path)
+        self.model, self.meta = load_model(model_path)
         self.model_name = f"st-gcn ({self.meta.get('trained_on', '?')[:40]})"
         self.fps, self.window, self.stride_s, self.k, self.n = fps, window, stride_s, k, n
         self.thresholds = {"CONCEALMENT": 0.70, "DAMAGE": 0.75, **(thresholds or {})}
@@ -84,8 +104,7 @@ class BehaviorDetector:
         if not batch:
             return events
         t0 = time.perf_counter()
-        with torch.no_grad():
-            probs = torch.softmax(self.model(torch.tensor(to_model_input(batch))), 1).numpy()
+        probs = softmax(self.model(to_model_input(batch)))
         self.timings.append((time.perf_counter() - t0) * 1000 / len(batch))
         for tid, pr in zip(tids, probs):
             self.recent[tid].append(pr)

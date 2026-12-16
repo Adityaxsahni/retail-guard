@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session, selectinload
 from nlp.incidents import LANGS, incident_text
 
 from .bus import Bus
-from .models import (DEFAULT_SETTINGS, AuditLog, Camera, CartItem, Customer, CustomerSession, IncidentClip,
+from .models import (DEFAULT_SETTINGS, AuditLog, Camera, ClipBlob, CartItem, Customer, CustomerSession, IncidentClip,
                      PosLock, PosTerminal, PosTransaction, Product, SecurityIncident, Store, StoreSetting, utcnow)
 
 log = logging.getLogger("retailguard")
@@ -328,14 +328,20 @@ def attach_clip(db: Session, bus: Bus, event_uid, data: bytes, meta: dict, media
     inc = db.scalar(sa.select(SecurityIncident).where(SecurityIncident.event_uid == event_uid))
     if not inc:
         raise HTTPException(404, "unknown event")
+    from .config import get_settings
     ext = {"video/mp4": "mp4", "video/webm": "webm"}.get(meta.get("mime_type", "video/mp4"), "mp4")
-    rel = f"clips/{inc.event_at:%Y/%m/%d}/incident_{inc.id}_{event_uid[:8]}.{ext}"
-    path = media_dir / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
     clip = inc.clips[-1] if inc.clips else IncidentClip(incident_id=inc.id)
     if clip.id is None:
         db.add(clip)
+        db.flush()
+    if get_settings().clip_store == "db":
+        db.merge(ClipBlob(clip_id=clip.id, data=data))
+        rel = f"db:{clip.id}"
+    else:
+        rel = f"clips/{inc.event_at:%Y/%m/%d}/incident_{inc.id}_{event_uid[:8]}.{ext}"
+        path = media_dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
     clip.status, clip.storage_path, clip.size_bytes = "READY", rel, len(data)
     clip.sha256 = hashlib.sha256(data).hexdigest()
     for k in ("mime_type", "codec", "width", "height", "fps", "frame_count", "duration_s", "pre_event_s",

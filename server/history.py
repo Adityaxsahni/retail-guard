@@ -203,18 +203,24 @@ class Writer:
         return inc, t
 
 
-def backfill(db, bus, media_dir, days=7, seed=None, until=None):
-    """Write `days` days of history, ending at `until` (default: now). Returns counts."""
-    if db.scalar(sa.select(sa.func.count()).select_from(SecurityIncident)):
+def backfill(db, bus, media_dir, days=7, seed=None, until=None, since=None):
+    """Write `days` days of history ending at `until` (default: now) into an empty database, or, with `since`,
+    fill the gap between `since` and `until` (a server that was asleep). Returns counts, or None."""
+    if since is None and db.scalar(sa.select(sa.func.count()).select_from(SecurityIncident)):
         return None
     rng = np.random.default_rng(seed)
     w = Writer(db, bus, media_dir, rng)
     until = until or datetime.now(timezone.utc)
     end_local = until.astimezone(TZ)
+    if since is not None:
+        w.next_code = 5000 + int(rng.integers(0, 4000))
+        days = max(0, (end_local.date() - since.astimezone(TZ).date()).days)
     counts = {"visits": 0, "incidents": 0}
     for back in range(days, -1, -1):
         day = (end_local - timedelta(days=back)).date()
         start, close = _local(day, OPEN_AT), min(_local(day, CLOSE_AT), until - timedelta(minutes=20))
+        if since is not None:
+            start = max(start, since)
         if close <= start + timedelta(hours=1):
             continue
         span = (close - start).total_seconds()
@@ -222,6 +228,7 @@ def backfill(db, bus, media_dir, days=7, seed=None, until=None):
         n_visits = int(rng.integers(45, 70) if weekend else rng.integers(30, 52))
         n_visits = int(n_visits * min(1.0, span / (11.5 * 3600)))
         n_inc = int(rng.integers(2, 6)) if span > 4 * 3600 else int(rng.integers(0, 2))
+        n_inc = max(0, int(round(n_inc * min(1.0, span / (11.5 * 3600))))) if since is not None else n_inc
         events = [("visit", start + timedelta(seconds=float(x))) for x in np.sort(rng.uniform(0, span - 1800, n_visits))]
         events += [("incident", start + timedelta(seconds=float(x))) for x in rng.uniform(0, span - 1800, n_inc)]
         unscanned_idx = set(rng.choice(n_visits, size=min(n_visits, int(rng.integers(0, 3))), replace=False).tolist()) \

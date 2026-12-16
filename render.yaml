@@ -1,0 +1,55 @@
+# Render Blueprint: https://render.com/deploy?repo=https://github.com/Adityaxsahni/retail-guard
+# One free web service (Docker) + free PostgreSQL + free Key Value (Redis). No card needed.
+# Free web services sleep after 15 minutes without visitors; the next visit wakes them (about a minute),
+# and the store fills in the time it was asleep. Free PostgreSQL databases expire after 30 days on Render:
+# create a new one (or point DATABASE_URL at another PostgreSQL) to continue.
+services:
+  - type: web
+    name: retail-guard
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: retail-guard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: retail-guard-redis
+          property: connectionString
+      - key: STAFF_PINS
+        sync: false
+      - key: TOKEN_SECRET
+        generateValue: true
+      - key: EDGE_SECRET
+        generateValue: true
+      - key: LIVE_CAMERAS
+        value: event
+      - key: CLIP_STORE
+        value: db
+      - key: HISTORY_DAYS
+        value: "7"
+      - key: FRAME_STREAM_LEN
+        value: "20"
+      - key: TZ
+        value: Asia/Kolkata
+
+  - type: keyvalue
+    name: retail-guard-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+databases:
+  - name: retail-guard-db
+    plan: free
+    region: singapore
+    databaseName: retailguard
+    user: retailguard
+    ipAllowList: []

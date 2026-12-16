@@ -77,3 +77,30 @@ def test_store_floor_bills_holds_and_reviews(api):
         assert s.scalar(sa.select(sa.func.count()).select_from(PosTransaction)) == 2
     assert not floor.held
     assert not any(t["lock"] for t in api.get("/api/pos/terminals", headers=h).json())
+
+
+def test_clips_can_live_in_the_database(api):
+    from server import services as svc
+    from server.config import get_settings
+    from server.models import utcnow
+
+    cfg = get_settings()
+    cfg.clip_store = "db"
+    bus = api.app.state.bus
+    with _db() as s:
+        svc.ingest_incident(s, bus, {"event_uid": "db-1", "camera_code": "CAM-1-ELECTRO", "behavior_type": "DAMAGE",
+                                     "confidence": 0.9, "event_ts": utcnow().timestamp()}, "edge-test")
+        clip = svc.attach_clip(s, bus, "db-1", b"\x00\x00\x00\x18ftypmp42fake", {"mime_type": "video/mp4"},
+                               cfg.media_dir, "edge-test")
+        assert clip.storage_path.startswith("db:")
+        inc_id = clip.incident_id
+    assert not list(cfg.media_dir.rglob("*.mp4")) if cfg.media_dir.exists() else True
+    r = api.get(f"/api/incidents/{inc_id}/clip", headers=login(api))
+    assert r.status_code == 200 and r.content.endswith(b"fake") and r.headers["content-type"] == "video/mp4"
+
+
+def test_managed_postgres_urls_get_the_psycopg_driver():
+    from server.config import _db_url
+    assert _db_url("postgres://u:p@h:5432/d") == "postgresql+psycopg://u:p@h:5432/d"
+    assert _db_url("postgresql://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
+    assert _db_url("sqlite:///x.db") == "sqlite:///x.db"
