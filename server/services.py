@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from fastapi import HTTPException
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, object_session, selectinload
 
 from nlp.incidents import LANGS, incident_text
 
@@ -171,7 +171,17 @@ def incident_dict(i: SecurityIncident, lang="en", full=False, db: Session = None
         "text": incident_text(i, lang, locked=(i.status != "RESOLVED" and i.customer_id is not None
                                                and i.behavior_type in ("CONCEALMENT", "DAMAGE"))),
         "model_name": i.model_name, "resolution_note": i.resolution_note,
+        "visitor_code": None,
     }
+    sess = db if db is not None else object_session(i)
+    if i.face_profile_id is not None and sess is not None:
+        from .models import FaceProfile
+        fp = sess.get(FaceProfile, i.face_profile_id)
+        if fp is not None:
+            d["visitor_code"] = fp.visitor_code
+            if full:
+                from .faces import profile_dict
+                d["visitor"] = profile_dict(fp, sess)
     if full and db is not None:
         d["texts"] = {lg: incident_text(i, lg, locked=d["status"] != "RESOLVED" and i.customer_id is not None)
                       for lg in LANGS}
@@ -228,6 +238,8 @@ def checkin(db: Session, bus: Bus, customer_code, camera_code=None, track_id=Non
     s = CustomerSession(store_id=st.id, customer_id=cust.id, camera_id=cam.id if cam else None, track_id=track_id)
     db.add(s)
     db.flush()
+    from .faces import link_checkin
+    link_checkin(db, s, camera_code)
     bus.publish("session.started", {"customer_code": cust.external_code, "track_id": track_id,
                                     "camera": camera_code})
     return s
@@ -296,6 +308,8 @@ def ingest_incident(db: Session, bus: Bus, p: dict, node: str):
                            model_name=p.get("model_name"), event_at=ev_at, details=p.get("details") or {})
     db.add(inc)
     db.flush()
+    from .faces import link_incident
+    link_incident(db, inc, p["camera_code"])
     pre, post = float(p.get("pre_event_s", cfg["buffer.pre_s"])), float(p.get("post_event_s", cfg["buffer.post_s"]))
     db.add(IncidentClip(incident_id=inc.id, status="PENDING", pre_event_s=pre, post_event_s=post,
                         started_at=ev_at - timedelta(seconds=pre), ended_at=ev_at + timedelta(seconds=post),

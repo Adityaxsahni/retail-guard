@@ -6,7 +6,7 @@ import { type ReactNode, useEffect } from "react";
 
 import { useSession } from "@/lib/session";
 
-import { CctvIcon, GaugeIcon, HomeIcon, ListIcon, Logo, PulseIcon, SignOutIcon, SlidersIcon, TillIcon } from "./icons";
+import { CctvIcon, GaugeIcon, HomeIcon, ListIcon, Logo, PersonIcon, PulseIcon, SignOutIcon, SlidersIcon, TillIcon } from "./icons";
 import { Spinner } from "./ui";
 
 const ITEMS = [
@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/app/incidents/", label: "Incidents", icon: ListIcon, tab: true },
   { href: "/app/pos/", label: "POS", icon: TillIcon, tab: true },
   { href: "/app/cameras/", label: "Cameras", icon: CctvIcon, tab: true },
+  { href: "/app/visitors/", label: "Visitors", icon: PersonIcon, tab: false },
   { href: "/app/health/", label: "Health", icon: GaugeIcon, tab: false },
   { href: "/app/settings/", label: "Settings", icon: SlidersIcon, tab: true },
 ];

@@ -7,6 +7,7 @@ import { ago, BEHAVIOR_LABEL, clock, confidenceWord, RESOLUTION_LABEL, STATUS_LA
 import { useSession } from "@/lib/session";
 import type { AlertLang, Camera, Incident, Terminal } from "@/lib/types";
 
+import { LiveFrame } from "./LiveFrame";
 import { ArrowRightIcon, CctvIcon, LockIcon, SkeletonFigure, UnlockIcon } from "./icons";
 import { Alert, Button, Chip, HatchTile, Input, Label, Spinner, StatusDot, Textarea } from "./ui";
 
@@ -363,14 +364,19 @@ export function TerminalCard({ t, onChanged }: { t: Terminal; onChanged: () => v
 
 export function CameraTile({ c, compact = false }: { c: Camera; compact?: boolean }) {
   const { backend } = useSession();
-  const snap = backend?.snapshotUrl(c.code) ?? null;
+  const live = !!backend && c.status !== "OFFLINE";
   const tone = c.status === "ONLINE" ? "success" : c.status === "DEGRADED" ? "warning" : "danger";
   return (
     <article className="overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="relative">
-        {snap && c.status !== "OFFLINE" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={snap} alt={`Latest frame from ${c.name}, heads blurred`} className={`w-full object-cover ${compact ? "h-24" : "h-36"}`} />
+        {live ? (
+          <LiveFrame
+            code={c.code}
+            alt={`Live frame from ${c.name}, heads blurred, with detected people, products and bags outlined`}
+            className={compact ? "h-24" : "h-44"}
+            every={compact ? 2000 : 900}
+            compact={compact}
+          />
         ) : (
           <HatchTile caption={`${c.code.toLowerCase()} · heads blurred`} className={`grid place-items-center ${compact ? "h-24" : "h-36"}`}>
             <CctvIcon className="size-8 text-muted" />
@@ -385,10 +391,12 @@ export function CameraTile({ c, compact = false }: { c: Camera; compact?: boolea
         <p className="display truncate text-xl leading-tight">{c.name}</p>
         <p className="meta">floor {c.floor} · {c.section.toLowerCase()}</p>
         {!compact && (
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
             {[
               ["fps", c.fps?.toFixed(1) ?? "n/a"],
               ["people", c.people ?? "n/a"],
+              ["products", c.products ?? "n/a"],
+              ["bags", c.bags ?? "n/a"],
               ["latency", c.latency_ms ? `${Math.round(c.latency_ms)} ms` : "n/a"],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-surface-2 p-2">

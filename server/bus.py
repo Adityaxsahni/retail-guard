@@ -79,8 +79,27 @@ class Bus:
         self.r.publish(ALERTS, json.dumps({"event": event, "data": data, "ts": time.time()}, default=str))
 
     # ---------------------------------------------------------- frames (video buffer)
-    def push_frame(self, camera, jpeg: bytes, ts: float, maxlen: int):
-        self.r.xadd(f"rg:frames:{camera}", {"jpg": jpeg, "ts": str(ts)}, maxlen=maxlen, approximate=True)
+    def push_frame(self, camera, jpeg: bytes, ts: float, maxlen: int, scene: str = ""):
+        """scene: JSON boxes + keypoints of this frame (from the edge, X-Edge-Meta), kept with the JPEG."""
+        self.r.xadd(f"rg:frames:{camera}", {"jpg": jpeg, "ts": str(ts), "scene": scene or ""}, maxlen=maxlen,
+                    approximate=True)
+
+    def latest_scene(self, camera, look_back=3):
+        """-> (frame ts, scene dict or None) of the newest frame; the staff app asks for that exact frame next."""
+        out = self.r.xrevrange(f"rg:frames:{camera}", count=look_back)
+        if not out:
+            return None, None
+        _, f = out[0]
+        sc = f.get(b"scene") or b""
+        return float(f[b"ts"]), (json.loads(sc) if sc else None)
+
+    def frame_at(self, camera, ts: float, look_back=60):
+        """JPEG of the buffered frame with this ts (so picture and overlay match), else the newest."""
+        out = self.r.xrevrange(f"rg:frames:{camera}", count=look_back)
+        for _, f in out:
+            if abs(float(f[b"ts"]) - ts) < 1e-4:
+                return f[b"jpg"], float(f[b"ts"])
+        return (out[0][1][b"jpg"], float(out[0][1][b"ts"])) if out else (None, None)
 
     def latest_frame(self, camera):
         out = self.r.xrevrange(f"rg:frames:{camera}", count=1)

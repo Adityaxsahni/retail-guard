@@ -39,7 +39,7 @@ const FACTS = [
 ];
 
 const TRAITS = [
-  { icon: EyeOffIcon, title: "No faces", text: "Heads are blurred on the camera box before anything is saved. No face recognition anywhere." },
+  { icon: EyeOffIcon, title: "No face pictures", text: "Heads are blurred on the camera box before anything is saved. Optional face recognition keeps only an encrypted template." },
   { icon: PersonIcon, title: "Human decides", text: "An alert is a request to review a clip, never an accusation." },
   { icon: ShieldIcon, title: "Narrow hold", text: "Only one till, only for that customer, only until a supervisor decides." },
 ];
@@ -86,7 +86,7 @@ export default function HomePage() {
               See how it works
             </Link>
           </div>
-          <p className="meta mt-5">no face storage · no automatic blocking · works offline inside the store</p>
+          <p className="meta mt-5">no face pictures · no automatic blocking · works offline inside the store</p>
         </div>
 
         <div className="animate-rise mx-auto w-full max-w-sm [animation-delay:240ms]">
@@ -131,7 +131,7 @@ export default function HomePage() {
           {[
             ["Shoplifting and missed scans", "Small and mid-size stores lose stock to items hidden in bags and to items that never get scanned at billing."],
             ["Expensive systems", "Checkout-free and AI loss-prevention systems need many special cameras or sensors. A kirana or a two-floor mart cannot pay for them."],
-            ["Face matching is risky", "Acting automatically on face matches can accuse the wrong person and conflicts with India's DPDP Act 2023."],
+            ["Face matching is risky", "Acting automatically on face matches can accuse the wrong person and conflicts with India's DPDP Act 2023. Here a match only tells staff."],
           ].map(([t, d], i) => (
             <li key={t} className={`rounded-2xl bg-surface p-5 ${i === 0 ? "border-[1.5px] border-foreground" : "border border-border"}`}>
               <span className="font-mono text-sm text-accent">0{i + 1}</span>
