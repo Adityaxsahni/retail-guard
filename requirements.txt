@@ -1,0 +1,45 @@
+# DrishtiCart / Smart Retail Guard: Step 1 environment
+# Tested target: Python 3.10 or 3.11 (MediaPipe wheels lag behind the newest Python).
+# Install PyTorch FIRST with the command for your machine from https://pytorch.org/get-started/locally/
+#   CPU only:  pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   NVIDIA:    pick the CUDA build that matches your driver on that page
+# Then: pip install -r requirements.txt
+
+# Computer vision
+opencv-python>=4.9,<5     # <5: OpenCV 5 moved HOGDescriptor (Step 3) out. Headless build on Colab or a server
+numpy>=1.24
+ultralytics>=8.3          # YOLOv8 + ByteTrack tracker (bytetrack.yaml ships with it). Tested with 8.4.234
+lap>=0.5                  # fast assignment for ByteTrack (Step 4)
+mediapipe>=0.10.14        # body keypoints for Step 5 (Tasks API; tested 1.4.0, which has no mp.solutions)
+opencv-contrib-python>=4.9,<5   # MediaPipe 1.x pulls opencv-contrib-python with no upper bound: keep it <5 too
+scikit-image>=0.22        # HOG / classical baseline (Step 3)
+scikit-learn>=1.4         # metrics, SVM baseline, train/val/test split
+
+# Data handling
+pandas>=2.1
+pyyaml>=6.0
+tqdm>=4.66
+kagglehub>=0.3            # downloads Kaggle datasets (needs a Kaggle API token)
+
+# Step 6: virtual cart storage (SQLite works with sqlalchemy alone; psycopg is for PostgreSQL)
+sqlalchemy>=2.0           # tested 2.1.10
+psycopg[binary]>=3.1      # tested 3.3.10 with PostgreSQL 16
+
+# Step 7: NLP (product-name matching, alert text, plain-language search). Offline, no model downloads.
+rapidfuzz>=3.6            # fuzzy matching (tested 3.14); without it the code falls back to difflib (slower)
+
+# v2 backend (FastAPI + Redis + PostgreSQL). The Next.js dashboard is prebuilt in web/out: no Node.js needed to run it.
+fastapi>=0.110            # tested 0.168
+uvicorn[standard]>=0.29   # tested 0.54 (websockets included)
+alembic>=1.13             # database migrations
+redis>=5.0                # flag cache, pub/sub, frame streams
+fakeredis>=2.23           # in-process Redis stand-in for the laptop demo and tests
+httpx>=0.27               # edge -> API client, POS middleware, tests
+imageio-ffmpeg>=0.5       # ffmpeg binary for H.264 evidence clips (else OpenCV VP8 WebM)
+psutil>=5.9               # edge heartbeat CPU / memory
+
+# Docs (project report core) and tests
+mkdocs>=1.6
+mkdocs-material>=9.5
+mkdocstrings[python]>=0.25
+pytest>=8

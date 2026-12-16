@@ -1,0 +1,274 @@
+{
+  "pipeline": "YOLOv8 + ByteTrack + MediaPipe + LSTM (keypoints only)",
+  "config": {
+    "pose_model": "lite",
+    "pose_fps": 15.0,
+    "crop_pad": 0.15,
+    "crop_min_h": 256,
+    "min_pose_conf": 0.4,
+    "min_vis": 0.3,
+    "min_person_h": 48,
+    "window_s": 2.0,
+    "stride_s": 0.33,
+    "min_track_s": 0.7,
+    "max_gap_s": 0.5,
+    "use_context": false,
+    "hidden": 64,
+    "layers": 2,
+    "dropout": 0.3,
+    "epochs": 60,
+    "batch": 64,
+    "lr": 0.002,
+    "patience": 12,
+    "smooth": 3,
+    "clip_rules": {
+      "conceal_p": 0.6,
+      "pick_p": 0.6
+    }
+  },
+  "rules_used": {
+    "conceal_p": 0.95,
+    "pick_p": 0.6
+  },
+  "fitted": true,
+  "weights": "runs/action_synth/lstm_nocontext.pt",
+  "detector_weights": "synthetic",
+  "pose_model": "lite",
+  "machine": "synthetic data",
+  "run_at": "2026-12-15 05:16:48",
+  "train": {
+    "n_clips": 108,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.0,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "pick": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "conceal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 36,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 36,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 0,
+        "conceal": 36
+      }
+    }
+  },
+  "val": {
+    "n_clips": 36,
+    "accuracy": 0.8888888888888888,
+    "macro_f1": 0.8902691511387163,
+    "false_alarm_rate": 0.25,
+    "false_alert_rate_conceal": 0.0,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "support": 12
+      },
+      "pick": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571428571428571,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "f1": 0.9565217391304348,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 9,
+        "pick": 3,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 12,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 1,
+        "conceal": 11
+      }
+    }
+  },
+  "test": {
+    "n_clips": 36,
+    "accuracy": 0.8055555555555556,
+    "macro_f1": 0.802135774218154,
+    "false_alarm_rate": 0.4166666666666667,
+    "false_alert_rate_conceal": 0.041666666666666664,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.5833333333333334,
+        "f1": 0.7368421052631579,
+        "support": 12
+      },
+      "pick": {
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 0.9090909090909091,
+        "recall": 0.8333333333333334,
+        "f1": 0.8695652173913043,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 7,
+        "pick": 4,
+        "conceal": 1
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 12,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 2,
+        "conceal": 10
+      }
+    }
+  },
+  "all": {
+    "n_clips": 180,
+    "accuracy": 0.9388888888888889,
+    "macro_f1": 0.939250015521202,
+    "false_alarm_rate": 0.13333333333333333,
+    "false_alert_rate_conceal": 0.008333333333333333,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.8666666666666667,
+        "f1": 0.9285714285714286,
+        "support": 60
+      },
+      "pick": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.923076923076923,
+        "support": 60
+      },
+      "conceal": {
+        "precision": 0.9827586206896551,
+        "recall": 0.95,
+        "f1": 0.9661016949152542,
+        "support": 60
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 52,
+        "pick": 7,
+        "conceal": 1
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 60,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 3,
+        "conceal": 57
+      }
+    }
+  },
+  "test_windows": {
+    "n_clips": 515,
+    "accuracy": 0.7165048543689321,
+    "macro_f1": 0.7283365417468771,
+    "false_alarm_rate": 0.264,
+    "false_alert_rate_conceal": 0.1853035143769968,
+    "per_class": {
+      "normal": {
+        "precision": 0.8761904761904762,
+        "recall": 0.736,
+        "f1": 0.8,
+        "support": 125
+      },
+      "pick": {
+        "precision": 0.6495327102803738,
+        "recall": 0.7393617021276596,
+        "f1": 0.6915422885572139,
+        "support": 188
+      },
+      "conceal": {
+        "precision": 0.7040816326530612,
+        "recall": 0.6831683168316832,
+        "f1": 0.6934673366834172,
+        "support": 202
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 92,
+        "pick": 19,
+        "conceal": 14
+      },
+      "pick": {
+        "normal": 5,
+        "pick": 139,
+        "conceal": 44
+      },
+      "conceal": {
+        "normal": 8,
+        "pick": 56,
+        "conceal": 138
+      }
+    }
+  },
+  "speed": {
+    "fps_mean": 40479.62563096877,
+    "ms_per_frame": {
+      "decode": 0.0,
+      "detect": 0.0,
+      "track": 0.0,
+      "logic": 0.0,
+      "pose": 0.0,
+      "classify": 0.024703785778961214
+    },
+    "note": "FPS from the sum of stage times; pose runs at pose_fps, so its ms is averaged over all frames"
+  },
+  "tracking": {
+    "person_ids_per_clip": 1.3722222222222222
+  }
+}

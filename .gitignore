@@ -1,0 +1,53 @@
+# Datasets and videos are large and may show real people: never commit them
+data/raw/*
+data/own_clips/*
+data/processed/*
+!data/**/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.tar.gz
+*.zip
+
+# Model weights and run outputs
+*.pt
+!models/stgcn.pt
+!models/lstm.pt
+*.onnx
+*.task
+*.pkl
+models/*
+!models/stgcn.pt
+!models/lstm.pt
+!models/rules.json
+runs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Step 6 local database and evidence clips (real customers)
+*.db
+results/cart/
+data/bills/*
+
+# Secrets
+kaggle.json
+.env
+
+# Frontend / docs build
+web/node_modules/
+web/.next/
+site/
+data/media/
+pos_unverified.jsonl
+
+# web build
+web/out/
+web/next-env.d.ts
+node_modules/
+.DS_Store

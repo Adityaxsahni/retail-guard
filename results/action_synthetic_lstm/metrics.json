@@ -1,0 +1,274 @@
+{
+  "pipeline": "YOLOv8 + ByteTrack + MediaPipe + LSTM",
+  "config": {
+    "pose_model": "lite",
+    "pose_fps": 15.0,
+    "crop_pad": 0.15,
+    "crop_min_h": 256,
+    "min_pose_conf": 0.4,
+    "min_vis": 0.3,
+    "min_person_h": 48,
+    "window_s": 2.0,
+    "stride_s": 0.33,
+    "min_track_s": 0.7,
+    "max_gap_s": 0.5,
+    "use_context": true,
+    "hidden": 64,
+    "layers": 2,
+    "dropout": 0.3,
+    "epochs": 60,
+    "batch": 64,
+    "lr": 0.002,
+    "patience": 12,
+    "smooth": 3,
+    "clip_rules": {
+      "conceal_p": 0.6,
+      "pick_p": 0.6
+    }
+  },
+  "rules_used": {
+    "conceal_p": 0.9,
+    "pick_p": 0.8
+  },
+  "fitted": true,
+  "weights": "runs/action_synth/lstm.pt",
+  "detector_weights": "synthetic",
+  "pose_model": "lite",
+  "machine": "synthetic data",
+  "run_at": "2026-12-15 05:16:27",
+  "train": {
+    "n_clips": 108,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.0,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "pick": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "conceal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 36,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 36,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 0,
+        "conceal": 36
+      }
+    }
+  },
+  "val": {
+    "n_clips": 36,
+    "accuracy": 0.9166666666666666,
+    "macro_f1": 0.9153439153439153,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.125,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 12
+      },
+      "pick": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1": 0.888888888888889,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 12,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 9,
+        "conceal": 3
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 0,
+        "conceal": 12
+      }
+    }
+  },
+  "test": {
+    "n_clips": 36,
+    "accuracy": 0.7222222222222222,
+    "macro_f1": 0.7252525252525253,
+    "false_alarm_rate": 0.16666666666666666,
+    "false_alert_rate_conceal": 0.3333333333333333,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "support": 12
+      },
+      "pick": {
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 0.5555555555555556,
+        "recall": 0.8333333333333334,
+        "f1": 0.6666666666666667,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 10,
+        "pick": 0,
+        "conceal": 2
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 6,
+        "conceal": 6
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 2,
+        "conceal": 10
+      }
+    }
+  },
+  "all": {
+    "n_clips": 180,
+    "accuracy": 0.9277777777777778,
+    "macro_f1": 0.9283101736386049,
+    "false_alarm_rate": 0.03333333333333333,
+    "false_alert_rate_conceal": 0.09166666666666666,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.9666666666666667,
+        "f1": 0.983050847457627,
+        "support": 60
+      },
+      "pick": {
+        "precision": 0.9622641509433962,
+        "recall": 0.85,
+        "f1": 0.9026548672566371,
+        "support": 60
+      },
+      "conceal": {
+        "precision": 0.8405797101449275,
+        "recall": 0.9666666666666667,
+        "f1": 0.8992248062015503,
+        "support": 60
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 58,
+        "pick": 0,
+        "conceal": 2
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 51,
+        "conceal": 9
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 2,
+        "conceal": 58
+      }
+    }
+  },
+  "test_windows": {
+    "n_clips": 515,
+    "accuracy": 0.6135922330097088,
+    "macro_f1": 0.6240304229278716,
+    "false_alarm_rate": 0.136,
+    "false_alert_rate_conceal": 0.2523961661341853,
+    "per_class": {
+      "normal": {
+        "precision": 0.6666666666666666,
+        "recall": 0.864,
+        "f1": 0.7526132404181184,
+        "support": 125
+      },
+      "pick": {
+        "precision": 0.5975609756097561,
+        "recall": 0.5212765957446809,
+        "f1": 0.5568181818181819,
+        "support": 188
+      },
+      "conceal": {
+        "precision": 0.582010582010582,
+        "recall": 0.5445544554455446,
+        "f1": 0.5626598465473147,
+        "support": 202
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 108,
+        "pick": 5,
+        "conceal": 12
+      },
+      "pick": {
+        "normal": 23,
+        "pick": 98,
+        "conceal": 67
+      },
+      "conceal": {
+        "normal": 31,
+        "pick": 61,
+        "conceal": 110
+      }
+    }
+  },
+  "speed": {
+    "fps_mean": 60736.040369619855,
+    "ms_per_frame": {
+      "decode": 0.0,
+      "detect": 0.0,
+      "track": 0.0,
+      "logic": 0.0,
+      "pose": 0.0,
+      "classify": 0.01646468874023272
+    },
+    "note": "FPS from the sum of stage times; pose runs at pose_fps, so its ms is averaged over all frames"
+  },
+  "tracking": {
+    "person_ids_per_clip": 1.3722222222222222
+  }
+}

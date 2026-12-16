@@ -1,0 +1,89 @@
+camera_label,bill_name,same,note
+parle_g,PRL G BISC 100G,1,short form
+parle_g,Parle-G Gold 1kg,1,variant and size
+parle_g,BRIT GD DAY 75G,0,other brand same kind
+parle_g,Monaco 75g,0,same company other line
+good_day,BRIT GD DAY 75G,1,short form
+good_day,Britannia Good Day Cashew,1,
+good_day,Britannia Marie Gold,0,same company other line
+britannia_biscuit,BRIT GD DAY 75G,1,company vs line
+biscuit,PRL G BISC 100G,1,kind only
+biscuit,Oreo 120g,1,kind implied by brand
+biscuit,AMUL BTR 100G,0,
+maggi_noodles,MAGGI 2MIN NDL MSL 70G,1,
+maggi,Maggi Masala Noodles 4 pack,1,
+maggi,Yippee Noodles 70g,0,other brand same kind
+noodles,YIPPEE MAGIC MASALA,1,kind implied by brand
+maggi,Maggi Hot & Sweet Sauce,1,brand only on camera side
+amul_butter,AMUL BTR 100G,1,
+amul_butter,Amul Taaza Toned Milk 500ml,0,same brand other kind
+amul_butter,Makhan 100g,1,Hinglish kind
+butter,Amul Butter 500g,1,
+milk,Doodh 500ml,1,Hinglish
+milk,Mother Dairy Toned Milk,1,
+milk,DUDH 1LTR,1,Hinglish spelling
+milk,Cadbury Dairy Milk 50g,0,dairy milk is chocolate
+dairy_milk,CDBRY DM 50G,1,
+dairy_milk,Cadbury 5 Star,0,same company other line
+chocolate,KitKat 4 finger,1,
+tata_salt,TATA NAMAK 1KG,1,Hinglish
+tata_salt,TTA SLT 1KG,1,short form
+tata_salt,Tata Tea Premium 250g,0,same brand other kind
+salt,Namak 1kg,1,
+salt,Aashirvaad Salt,1,
+sugar,Cheeni 1kg,1,
+sugar,CHINI 500G,1,spelling
+sugar,Loose Shakkar 1/2 kg,1,
+atta,Aashirwad Atta 5kg,1,spelling
+atta,Fortune Chakki Fresh Atta,1,
+atta,Maida 500g,0,
+rice,India Gate Basmati 1kg,1,
+rice,Chawal 5kg,1,Hinglish
+dal,Toor Dal 1kg,1,
+dal,Arhar 500g,1,
+oil,Fortune Sarson Tel 1L,1,
+oil,Saffola Gold 1 ltr,1,brand implies kind
+bottle,Bisleri Water 1L,1,COCO label
+bottle,BISLERI WTR 1LTR,1,COCO label short form
+bottle,Thums Up 750ml,1,COCO label
+bottle,Parle-G Biscuit 100g,0,COCO label wrong kind
+bottle,Kinley Soda,1,
+bisleri,BISLERI WTR 1LTR,1,
+bisleri,Kinley Water 1L,0,other brand same kind
+coke,Coca Cola 750ml,1,
+pepsi,Coca Cola 750ml,0,
+surf_excel,SURF EXL 500G,1,short form
+surf_excel,Ariel Matic 1kg,0,other brand
+detergent,Rin Bar 250g,1,
+soap,Lifebouy Total 4x100g,1,spelling
+soap,Sabun Lux,1,Hinglish
+lux,Lifebuoy soap,0,
+colgate,CLGT STRONG TEETH 100G,1,short form
+toothpaste,Pepsodent 150g,1,
+kurkure,Kurkure Masala Munch 90g,1,variant word is a brand elsewhere
+kurkure,Lays Magic Masala,0,
+chips,Lays Classic Salted,1,
+namkeen,Haldiram Aloo Bhujia 200g,1,
+banana,Kela 1 dozen,1,COCO label Hinglish
+apple,Seb 1kg,1,
+book,Classmate Notebook 172 pages,1,COCO label
+eggs,Ande 6 pcs,1,Hinglish plural
+eggs,Bread 400g,0,
+bread,Britannia Bread 400g,1,
+paneer,Amul Paneer 200g,1,
+paneer,Dahi 400g,0,
+curd,Mother Dairy Dahi,1,
+ghee,Desi Ghee 1L,1,
+tea,Red Label Tea 250g,1,
+tea,Chai Patti 250g,1,Hinglish
+coffee,Bru Instant 50g,1,
+sooji,Rava 500g,1,synonym
+besan,Gram Flour 500g,1,
+haldi_powder,Everest Turmeric 100g,1,Hinglish kind not in brand
+agarbatti,Cycle Agarbatti,1,
+matchbox,Maachis 10 pcs,1,
+rajdhani_besan,RAJDHANI BESAN 500G,1,brand not in lexicon
+priya_pickle,Priya Mango Pickle 300g,1,brand not in lexicon
+gowardhan_ghee,GOWARDHAN GHEE 1L,1,brand not in lexicon
+gowardhan_ghee,Amul Ghee 1L,0,unknown brand vs known brand same kind
+product,PRL G BISC 100G,1,generic camera label fits any line (scored 0.5)

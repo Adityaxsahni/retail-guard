@@ -1,0 +1,37 @@
+# Plain-language questions with the reading they should get (now = 2026-12-15 18:00, a Tuesday).
+# Hand-written (GUESS): add the questions your shopkeeper really asks.
+# Fields left out mean "not set". window: [start, end) or null for all dates.
+now: "2026-12-15 18:00"
+questions:
+  - {q: "unscanned items today", target: items, kinds: [unbilled], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "how many alerts today?", target: alerts, op: count, window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "hidden items after 5:40 pm", target: items, kinds: [hidden], window: ["2026-12-15 17:40", "2026-12-16 00:00"]}
+  - {q: "what did customer 14 pick?", target: cart, customer: 14}
+  - {q: "pending high alerts", target: alerts, severity: high, status: pending}
+  - {q: "kya aaj kuch chhupaya gaya?", target: items, kinds: [hidden], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "Good Day alerts this week", target: alerts, product: "good day", window: ["2026-12-14 00:00", "2026-12-16 00:00"]}
+  - {q: "bill B-102", target: bills, bill: B-102}
+  - {q: "which hour had the most alerts this week", target: alerts, op: by_hour, window: ["2026-12-14 00:00", "2026-12-16 00:00"]}
+  - {q: "kal kitne alert aaye", target: alerts, op: count, window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "false alarms yesterday", target: alerts, status: dismissed, window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "customers who left without paying today", target: customers, kinds: [no_bill], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "unscaned items in the last 2 hours", target: items, kinds: [unbilled], window: ["2026-12-15 16:00", "2026-12-15 18:00:01"]}
+  - {q: "show me concieled items on 14 dec", target: items, kinds: [hidden], window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "maggi not billed this month", target: items, kinds: [unbilled], product: maggi, window: ["2026-12-01 00:00", "2026-12-16 00:00"]}
+  - {q: "which products were missed most last week", target: items, op: by_product, kinds: [unbilled], window: ["2026-12-07 00:00", "2026-12-14 00:00"]}
+  - {q: "alerts between 5 and 6 pm", target: alerts, window: ["2026-12-15 17:00", "2026-12-15 18:00"]}
+  - {q: "approved alerts", target: alerts, status: approved}
+  - {q: "number of bills today", target: bills, op: count, window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "cart of customer 3", target: cart, customer: 3}
+  - {q: "items hidden but paid today", target: items, kinds: [hidden_paid], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "aaj shaam ke alerts", target: alerts, window: ["2026-12-15 16:00", "2026-12-15 20:00"]}
+  - {q: "bina bill wale customers kal", target: customers, kinds: [no_bill], window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "serious alerts not checked yet", target: alerts, severity: high, status: pending}
+  - {q: "kitne saman scan nahi hue aaj", target: items, op: count, kinds: [unbilled], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "suspicious events monday morning", target: alerts, window: ["2026-12-14 06:00", "2026-12-14 12:00"]}
+  - {q: "hand movement only items today", target: items, kinds: [weak], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "dairy milk hidden in bag yesterday", target: items, kinds: [hidden], product: dairy milk, window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "parle g bills today", target: bills, product: parle g, window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "how many customers had alerts in the past 3 days", target: customers, op: count, window: ["2026-12-12 18:00", "2026-12-15 18:00:01"]}
+  - {q: "medium alerts at 5 pm", target: alerts, severity: medium, window: ["2026-12-15 17:00", "2026-12-15 18:00"]}
+  - {q: "pichhle hafte ke high alerts", target: alerts, severity: high, window: ["2026-12-07 00:00", "2026-12-14 00:00"]}

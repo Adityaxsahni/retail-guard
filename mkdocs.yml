@@ -1,0 +1,58 @@
+site_name: Retail Guard - Smart Retail Security & POS Interlock
+site_description: B.Tech project report core, generated from the code
+repo_url: ""
+docs_dir: docs
+site_dir: site
+theme:
+  name: material
+  features: [navigation.sections, navigation.top, content.code.copy, toc.follow]
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: blue
+nav:
+  - Overview: index.md
+  - Architecture: architecture.md
+  - Anomaly data flow: data-flow.md
+  - Edge pipeline (YOLOv8-pose + ST-GCN): edge-pipeline.md
+  - POS integration: pos-interlock.md
+  - NLP: nlp.md
+  - Privacy (DPDP): privacy.md
+  - Setup & deployment: deployment.md
+  - Live demo: demo.md
+  - Testing: testing.md
+  - Limitations: limitations.md
+  - Presentation outline: presentation.md
+  - Reference (generated):
+      - API: reference/api.md
+      - Database & ER: reference/er.md
+      - Store settings: reference/settings.md
+      - Evaluation: reference/evaluation.md
+      - Code: reference/code.md
+  - v1 notes:
+      - v1 README: V1_README.md
+      - Labeling: LABELING.md
+      - Step 9 comparison: STEP9.md
+      - v1 demo: DEMO.md
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            show_root_heading: false
+            heading_level: 3
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.arithmatex: {generic: true}
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js

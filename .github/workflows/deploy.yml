@@ -1,0 +1,41 @@
+name: Deploy to Hugging Face Spaces
+
+# Pushes the server + staff app to a Docker Space named retail-guard under the
+# Hugging Face account that owns the HF_TOKEN secret (a "write" token).
+# STAFF_PINS (user:pin,...) becomes a Space secret, so staff logins never live in the repo.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hf
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check secrets
+        id: check
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::warning::HF_TOKEN secret is not set: skipping the deploy (see docs/deployment.md)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Push to the Space
+        if: steps.check.outputs.skip != 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          STAFF_PINS: ${{ secrets.STAFF_PINS }}
+          SPACE_NAME: retail-guard
+        run: |
+          pip install --quiet "huggingface_hub>=0.30"
+          python deploy/huggingface/push.py

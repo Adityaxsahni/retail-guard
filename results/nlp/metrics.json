@@ -1,0 +1,112 @@
+{
+  "ner": {
+    "BRAND": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "PRODUCT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "SIZE": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "all": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "lines": 52,
+    "lines_exact": 52
+  },
+  "pairs": {
+    "dev (rules tuned on it)": {
+      "Step 6 SimpleMatcher": {
+        "accuracy": 0.5172413793103449,
+        "precision": 0.9642857142857143,
+        "recall": 0.39705882352941174,
+        "f1": 0.5624999999999999,
+        "false_match": 1,
+        "missed_match": 41,
+        "ms_per_pair": 0.002377735632375982
+      },
+      "rapidfuzz WRatio only": {
+        "accuracy": 0.5632183908045977,
+        "precision": 0.9166666666666666,
+        "recall": 0.4852941176470588,
+        "f1": 0.6346153846153846,
+        "false_match": 3,
+        "missed_match": 35,
+        "ms_per_pair": 0.011713919540288144
+      },
+      "Step 7 FuzzyMatcher": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_match": 0,
+        "missed_match": 0,
+        "ms_per_pair": 0.04884068965466944
+      }
+    },
+    "unseen": {
+      "Step 6 SimpleMatcher": {
+        "accuracy": 0.56,
+        "precision": 1.0,
+        "recall": 0.4634146341463415,
+        "f1": 0.6333333333333334,
+        "false_match": 0,
+        "missed_match": 22,
+        "ms_per_pair": 0.002440299999761919
+      },
+      "rapidfuzz WRatio only": {
+        "accuracy": 0.56,
+        "precision": 0.9130434782608695,
+        "recall": 0.5121951219512195,
+        "f1": 0.6562499999999999,
+        "false_match": 2,
+        "missed_match": 20,
+        "ms_per_pair": 0.0032119000002239773
+      },
+      "Step 7 FuzzyMatcher": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_match": 0,
+        "missed_match": 0,
+        "ms_per_pair": 0.05032173999779843
+      }
+    }
+  },
+  "queries": {
+    "questions": 32,
+    "exact": 1.0,
+    "slot_target": 1.0,
+    "slot_op": 1.0,
+    "slot_kinds": 1.0,
+    "slot_severity": 1.0,
+    "slot_status": 1.0,
+    "slot_customer": 1.0,
+    "slot_bill": 1.0,
+    "slot_product": 1.0,
+    "slot_window": 1.0
+  },
+  "queries_unseen": {
+    "questions": 16,
+    "exact": 1.0,
+    "slot_target": 1.0,
+    "slot_op": 1.0,
+    "slot_kinds": 1.0,
+    "slot_severity": 1.0,
+    "slot_status": 1.0,
+    "slot_customer": 1.0,
+    "slot_bill": 1.0,
+    "slot_product": 1.0,
+    "slot_window": 1.0
+  }
+}

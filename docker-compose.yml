@@ -1,0 +1,52 @@
+# Store stack on your own machine: PostgreSQL + Redis + API/staff app + one edge node with simulated cameras.
+#   cp .env.example .env  (change the secrets and STAFF_PINS)  then  docker compose up -d   -> http://127.0.0.1:8000
+# Real cameras: run the edge worker on the in-store box instead of edge-sim (see docs/deployment.md).
+#   db + redis only (run API / edge from your venv):  docker compose up -d db redis
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: retailguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: retailguard
+      TZ: Asia/Kolkata
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retailguard -d retailguard"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # cache only: PostgreSQL is the truth
+    ports: ["127.0.0.1:6379:6379"]
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://retailguard:${POSTGRES_PASSWORD:-change-me}@db:5432/retailguard
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_DIR: /data/media
+      FRONTEND_DIR: /app/web/out
+    command: ["python", "-m", "server.serve", "--host", "0.0.0.0", "--port", "8000"]
+    user: root
+    volumes: [media:/data/media]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+  edge-sim:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_URL: http://api:8000
+      EDGE_NODE: edge-sim-01
+    command: ["python", "-m", "edge.worker", "--sim"]
+    depends_on: [api]
+volumes:
+  pgdata:
+  media:

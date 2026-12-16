@@ -1,0 +1,19 @@
+# Written after the parser was finished and scored once, without changes (closer to honest).
+now: "2026-12-15 18:00"
+questions:
+  - {q: "list all alerts from yesterday evening", target: alerts, window: ["2026-12-14 16:00", "2026-12-14 20:00"]}
+  - {q: "any items not scanned in the past hour?", target: items, kinds: [unbilled], window: ["2026-12-15 17:00", "2026-12-15 18:00:01"]}
+  - {q: "count hidden items this week", target: items, op: count, kinds: [hidden], window: ["2026-12-14 00:00", "2026-12-16 00:00"]}
+  - {q: "show bill number B-205", target: bills, bill: B-205}
+  - {q: "what did customer 7 take", target: cart, customer: 7}
+  - {q: "high severity alerts today", target: alerts, severity: high, window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "dismissed alerts this month", target: alerts, status: dismissed, window: ["2026-12-01 00:00", "2026-12-16 00:00"]}
+  - {q: "aaj kitne customer bina bill ke gaye", target: customers, op: count, kinds: [no_bill], window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "surf excel unscanned yesterday", target: items, kinds: [unbilled], product: surf excel, window: ["2026-12-14 00:00", "2026-12-15 00:00"]}
+  - {q: "busiest time for alerts last week", target: alerts, op: by_hour, window: ["2026-12-07 00:00", "2026-12-14 00:00"]}
+  - {q: "alerts before 11 am today", target: alerts, window: ["2026-12-15 00:00", "2026-12-15 11:00"]}
+  - {q: "items put in pocket on 12/12", target: items, kinds: [hidden], window: ["2026-12-12 00:00", "2026-12-13 00:00"]}
+  - {q: "which items were hidden most this month", target: items, op: by_product, kinds: [hidden], window: ["2026-12-01 00:00", "2026-12-16 00:00"]}
+  - {q: "bills with maggi today", target: bills, product: maggi, window: ["2026-12-15 00:00", "2026-12-16 00:00"]}
+  - {q: "confirmed thefts last 7 days", target: alerts, status: approved, window: ["2026-12-08 18:00", "2026-12-15 18:00:01"]}
+  - {q: "pending alerts", target: alerts, status: pending}

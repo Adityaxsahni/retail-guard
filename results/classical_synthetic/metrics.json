@@ -1,0 +1,191 @@
+{
+  "config": {
+    "resize_width": 640,
+    "blur_ksize": 5,
+    "mog2_history": 300,
+    "mog2_var_threshold": 25.0,
+    "mog2_learning_rate": 0.001,
+    "mog2_detect_shadows": true,
+    "morph_ksize": 5,
+    "min_blob_area": 0.01,
+    "diff_threshold": 25,
+    "canny_low": 50,
+    "canny_high": 150,
+    "hog_every_n": 3,
+    "hog_win_stride": 8,
+    "hog_scale": 1.05,
+    "hog_min_score": 0.3,
+    "nms_iou": 0.4,
+    "reach_y": [
+      0.15,
+      0.6
+    ],
+    "reach_out": 0.5,
+    "pocket_x": [
+      0.2,
+      0.8
+    ],
+    "pocket_y": [
+      0.4,
+      0.75
+    ],
+    "max_speed": 0.01,
+    "conceal_window_s": 3.0,
+    "rules": {
+      "min_person_frac": 0.2,
+      "reach_thresh": 0.15,
+      "conceal_thresh": 0.05
+    }
+  },
+  "rules_used": {
+    "reach_thresh": 0.0488,
+    "conceal_thresh": 0.06,
+    "min_person_frac": 0.05
+  },
+  "fitted": true,
+  "opencv": "4.14.0",
+  "machine": "x86_64",
+  "run_at": "2026-12-12 07:26:41",
+  "train": {
+    "n_clips": 12,
+    "accuracy": 0.8333333333333334,
+    "macro_f1": 0.8333333333333334,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.125,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 4
+      },
+      "pick": {
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75,
+        "support": 4
+      },
+      "conceal": {
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75,
+        "support": 4
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 4,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 3,
+        "conceal": 1
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 1,
+        "conceal": 3
+      }
+    }
+  },
+  "test": {
+    "n_clips": 6,
+    "accuracy": 0.6666666666666666,
+    "macro_f1": 0.6666666666666666,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.25,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "pick": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "support": 2
+      },
+      "conceal": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "support": 2
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 2,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 1,
+        "conceal": 1
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 1,
+        "conceal": 1
+      }
+    }
+  },
+  "all": {
+    "n_clips": 18,
+    "accuracy": 0.7777777777777778,
+    "macro_f1": 0.7777777777777777,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.16666666666666666,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "pick": {
+        "precision": 0.6666666666666666,
+        "recall": 0.6666666666666666,
+        "f1": 0.6666666666666666,
+        "support": 6
+      },
+      "conceal": {
+        "precision": 0.6666666666666666,
+        "recall": 0.6666666666666666,
+        "f1": 0.6666666666666666,
+        "support": 6
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 6,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 4,
+        "conceal": 2
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 2,
+        "conceal": 4
+      }
+    }
+  },
+  "speed": {
+    "fps_mean": 107.29881439333178,
+    "ms_per_frame": {
+      "preprocess": 0.1857892085186037,
+      "bgsub": 1.87669885592567,
+      "edges": 0.23091728148137414,
+      "hog": 6.34987905777865,
+      "zones": 0.06170765148096035
+    }
+  }
+}

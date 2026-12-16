@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    name: Python tests (SQLite + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: rg
+          POSTGRES_PASSWORD: rg
+          POSTGRES_DB: rg
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rg" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install dependencies
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Tests on SQLite
+        run: python -m pytest tests -q
+      - name: Server tests on PostgreSQL 16
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://rg:rg@localhost:5432/rg
+        run: python -m pytest tests/test_server.py tests/test_live.py -q
+
+  web:
+    name: Website + staff app (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t retail-guard .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name rg -p 7860:7860 -e STAFF_PINS=admin:111111,supervisor:222222,cashier:333333 \
+            -e HISTORY_DAYS=1 retail-guard
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:7860/api/health && break; sleep 3; done
+          curl -fs http://127.0.0.1:7860/ | grep -q "Retail Guard"
+          curl -fs -X POST http://127.0.0.1:7860/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"username":"supervisor","pin":"222222"}' | grep -q token
+          docker logs rg | tail -20

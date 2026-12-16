@@ -1,0 +1,274 @@
+{
+  "pipeline": "YOLOv8 + ByteTrack + MediaPipe + random forest",
+  "config": {
+    "pose_model": "lite",
+    "pose_fps": 15.0,
+    "crop_pad": 0.15,
+    "crop_min_h": 256,
+    "min_pose_conf": 0.4,
+    "min_vis": 0.3,
+    "min_person_h": 48,
+    "window_s": 2.0,
+    "stride_s": 0.33,
+    "min_track_s": 0.7,
+    "max_gap_s": 0.5,
+    "use_context": true,
+    "hidden": 64,
+    "layers": 2,
+    "dropout": 0.3,
+    "epochs": 60,
+    "batch": 64,
+    "lr": 0.002,
+    "patience": 12,
+    "smooth": 3,
+    "clip_rules": {
+      "conceal_p": 0.6,
+      "pick_p": 0.6
+    }
+  },
+  "rules_used": {
+    "conceal_p": 0.5,
+    "pick_p": 0.5
+  },
+  "fitted": true,
+  "weights": "runs/action_synth/rf.pkl",
+  "detector_weights": "synthetic",
+  "pose_model": "lite",
+  "machine": "synthetic data",
+  "run_at": "2026-12-15 12:38:58",
+  "train": {
+    "n_clips": 108,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.0,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "pick": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "conceal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 36,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 36,
+        "conceal": 0
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 0,
+        "conceal": 36
+      }
+    }
+  },
+  "val": {
+    "n_clips": 36,
+    "accuracy": 0.8055555555555556,
+    "macro_f1": 0.8052173913043478,
+    "false_alarm_rate": 0.0,
+    "false_alert_rate_conceal": 0.125,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 12
+      },
+      "pick": {
+        "precision": 0.6923076923076923,
+        "recall": 0.75,
+        "f1": 0.7199999999999999,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 0.7272727272727273,
+        "recall": 0.6666666666666666,
+        "f1": 0.6956521739130435,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 12,
+        "pick": 0,
+        "conceal": 0
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 9,
+        "conceal": 3
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 4,
+        "conceal": 8
+      }
+    }
+  },
+  "test": {
+    "n_clips": 36,
+    "accuracy": 0.7222222222222222,
+    "macro_f1": 0.7165013984235952,
+    "false_alarm_rate": 0.08333333333333333,
+    "false_alert_rate_conceal": 0.3333333333333333,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "f1": 0.9565217391304348,
+        "support": 12
+      },
+      "pick": {
+        "precision": 0.7142857142857143,
+        "recall": 0.4166666666666667,
+        "f1": 0.5263157894736842,
+        "support": 12
+      },
+      "conceal": {
+        "precision": 0.5555555555555556,
+        "recall": 0.8333333333333334,
+        "f1": 0.6666666666666667,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 11,
+        "pick": 0,
+        "conceal": 1
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 5,
+        "conceal": 7
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 2,
+        "conceal": 10
+      }
+    }
+  },
+  "all": {
+    "n_clips": 180,
+    "accuracy": 0.9055555555555556,
+    "macro_f1": 0.9058885347242344,
+    "false_alarm_rate": 0.016666666666666666,
+    "false_alert_rate_conceal": 0.09166666666666666,
+    "per_class": {
+      "normal": {
+        "precision": 1.0,
+        "recall": 0.9833333333333333,
+        "f1": 0.9915966386554621,
+        "support": 60
+      },
+      "pick": {
+        "precision": 0.8928571428571429,
+        "recall": 0.8333333333333334,
+        "f1": 0.8620689655172413,
+        "support": 60
+      },
+      "conceal": {
+        "precision": 0.8307692307692308,
+        "recall": 0.9,
+        "f1": 0.8640000000000001,
+        "support": 60
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 59,
+        "pick": 0,
+        "conceal": 1
+      },
+      "pick": {
+        "normal": 0,
+        "pick": 50,
+        "conceal": 10
+      },
+      "conceal": {
+        "normal": 0,
+        "pick": 6,
+        "conceal": 54
+      }
+    }
+  },
+  "test_windows": {
+    "n_clips": 515,
+    "accuracy": 0.5805825242718446,
+    "macro_f1": 0.6011425764484893,
+    "false_alarm_rate": 0.296,
+    "false_alert_rate_conceal": 0.33865814696485624,
+    "per_class": {
+      "normal": {
+        "precision": 0.7719298245614035,
+        "recall": 0.704,
+        "f1": 0.7364016736401674,
+        "support": 125
+      },
+      "pick": {
+        "precision": 0.5409836065573771,
+        "recall": 0.526595744680851,
+        "f1": 0.5336927223719676,
+        "support": 188
+      },
+      "conceal": {
+        "precision": 0.5137614678899083,
+        "recall": 0.5544554455445545,
+        "f1": 0.5333333333333333,
+        "support": 202
+      }
+    },
+    "confusion": {
+      "normal": {
+        "normal": 88,
+        "pick": 15,
+        "conceal": 22
+      },
+      "pick": {
+        "normal": 5,
+        "pick": 99,
+        "conceal": 84
+      },
+      "conceal": {
+        "normal": 21,
+        "pick": 69,
+        "conceal": 112
+      }
+    }
+  },
+  "speed": {
+    "fps_mean": 887.9476219250308,
+    "ms_per_frame": {
+      "decode": 0.0,
+      "detect": 0.0,
+      "track": 0.0,
+      "logic": 0.0,
+      "pose": 0.0,
+      "classify": 1.1261925538265924
+    },
+    "note": "FPS from the sum of stage times; pose runs at pose_fps, so its ms is averaged over all frames"
+  },
+  "tracking": {
+    "person_ids_per_clip": 1.3722222222222222
+  }
+}

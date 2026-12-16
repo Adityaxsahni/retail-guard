@@ -1,0 +1,197 @@
+# DrishtiCart Step 7 lexicon: the "gazetteer" for the rule-based NER.
+#
+# Every list here is hand-made (GUESS). Add your own store's brands, the short
+# forms your billing software prints, and the Hindi words your customers use.
+# Matching is case-insensitive and spelling-tolerant: Hinglish spellings are
+# folded first (cheeni = chini = chinee, doodh = dudh, makkhan = makhan), so
+# one spelling per word is enough.
+
+# ---------------------------------------------------------------- categories
+# category key: words that name it (English, Hinglish, Hindi in Devanagari, short forms)
+categories:
+  water:        [water, mineral water, packaged drinking water, pani, paani, पानी, wtr]
+  soft_drink:   [cold drink, soft drink, cola, soda, aerated drink, colddrink, thanda]
+  juice:        [juice, fruit drink, nectar, ras]
+  biscuit:      [biscuit, biscuits, cookie, cookies, cracker, rusk, bisc, bisk, bsct, बिस्कुट]
+  noodles:      [noodles, noodle, instant noodles, ndl, ndls, chowmein]
+  snacks:       [chips, wafers, crisps, namkeen, bhujia, aloo bhujia, mixture, snacks, nmkn, नमकीन]
+  chocolate:    [chocolate, choco, choc, chocolates, chocolate bar, candy, toffee]
+  milk:         [milk, doodh, दूध, toned milk, full cream milk]
+  butter:       [butter, makhan, मक्खन, btr]
+  cheese:       [cheese, cheese slices, chz]
+  paneer:       [paneer, cottage cheese, पनीर]
+  curd:         [curd, dahi, yogurt, yoghurt, दही]
+  ghee:         [ghee, desi ghee, घी]
+  bread:        [bread, pav, pao, bun, ब्रेड]
+  egg:          [egg, eggs, anda, ande, अंडा]
+  salt:         [salt, namak, नमक, slt]
+  sugar:        [sugar, cheeni, shakkar, chini, चीनी, sgr]
+  flour:        [atta, wheat flour, flour, chakki atta, आटा]
+  maida:        [maida, refined flour, मैदा]
+  besan:        [besan, gram flour, बेसन]
+  sooji:        [sooji, suji, rava, semolina, सूजी]
+  rice:         [rice, chawal, basmati, चावल]
+  dal:          [dal, daal, pulses, toor, arhar, moong, masoor, urad, chana dal, rajma, दाल]
+  oil:          [oil, cooking oil, refined oil, mustard oil, sarson tel, tel, तेल]
+  tea:          [tea, chai, chai patti, tea leaves, चाय]
+  coffee:       [coffee, kafi, कॉफी]
+  spices:       [garam masala, chaat masala, sabzi masala, haldi, turmeric, mirch, chilli, dhaniya, coriander, jeera, cumin, spices, मसाला]
+  sauce:        [sauce, ketchup, chutney, achaar, pickle, अचार]
+  soap:         [soap, sabun, bathing bar, साबुन]
+  detergent:    [detergent, washing powder, surf, det, detgt, liquid detergent, washing bar]
+  shampoo:      [shampoo, shmp, शैम्पू]
+  toothpaste:   [toothpaste, paste, tooth paste, manjan, tpaste]
+  toothbrush:   [toothbrush, tooth brush, brush]
+  stationery:   [notebook, copy, register, pen, pencil, eraser, book, diary]
+  battery:      [battery, cell, batteries]
+  matchbox:     [matchbox, machis, maachis, match box]
+  incense:      [agarbatti, incense, dhoop, अगरबत्ती]
+  poha:         [poha, chivda, flattened rice]
+  fruit:        [banana, kela, apple, seb, orange, santra, fruit]
+  vegetable:    [onion, pyaz, potato, aloo, tamatar, vegetable, sabzi]
+  cake:         [cake, pastry, muffin, swiss roll]
+
+# ---------------------------------------------------------------- brands
+# brand key: aliases (what bills / labels print), display name, parent company,
+# and the categories that brand line sells. A product line (good_day) points to
+# its company (britannia): Good Day vs Marie Gold = different products,
+# "Britannia biscuit" vs Good Day = compatible.
+brands:
+  # water, drinks
+  bisleri:      {display: Bisleri, aliases: [bisleri, bislery], category: [water, soft_drink]}
+  kinley:       {display: Kinley, aliases: [kinley], category: [water, soft_drink]}
+  aquafina:     {display: Aquafina, aliases: [aquafina], category: [water]}
+  coca_cola:    {display: Coca-Cola, aliases: [coca cola, coke, cocacola], category: [soft_drink]}
+  pepsi:        {display: Pepsi, aliases: [pepsi], category: [soft_drink]}
+  thums_up:     {display: Thums Up, aliases: [thums up, thumsup, thumbs up], category: [soft_drink]}
+  sprite:       {display: Sprite, aliases: [sprite], category: [soft_drink]}
+  limca:        {display: Limca, aliases: [limca], category: [soft_drink]}
+  maaza:        {display: Maaza, aliases: [maaza, maza], category: [juice]}
+  frooti:       {display: Frooti, aliases: [frooti, fruity], category: [juice]}
+  real:         {display: Real, aliases: [real juice, dabur real], category: [juice]}
+  # biscuits
+  parle:        {display: Parle, aliases: [parle], category: [biscuit, chocolate, snacks]}
+  parle_g:      {display: Parle-G, parent: parle, aliases: [parle g, parleg, prl g, parle glucose], category: [biscuit]}
+  monaco:       {display: Monaco, parent: parle, aliases: [monaco], category: [biscuit]}
+  hide_seek:    {display: Hide & Seek, parent: parle, aliases: [hide and seek, hide n seek, hide & seek], category: [biscuit]}
+  krackjack:    {display: KrackJack, parent: parle, aliases: [krackjack, krack jack], category: [biscuit]}
+  britannia:    {display: Britannia, aliases: [britannia, brit, brtn], category: [biscuit, bread, cake, cheese]}
+  good_day:     {display: Good Day, parent: britannia, aliases: [good day, goodday], category: [biscuit]}
+  marie_gold:   {display: Marie Gold, parent: britannia, aliases: [marie gold, marie], category: [biscuit]}
+  bourbon:      {display: Bourbon, parent: britannia, aliases: [bourbon], category: [biscuit]}
+  fifty_fifty:  {display: 50-50, parent: britannia, aliases: [fifty fifty, 50 50, 5050], category: [biscuit]}
+  sunfeast:     {display: Sunfeast, aliases: [sunfeast], category: [biscuit, noodles]}
+  dark_fantasy: {display: Dark Fantasy, parent: sunfeast, aliases: [dark fantasy], category: [biscuit]}
+  oreo:         {display: Oreo, aliases: [oreo], category: [biscuit]}
+  # noodles, snacks
+  maggi:        {display: Maggi, aliases: [maggi, magi, maggie], category: [noodles, sauce]}
+  yippee:       {display: Yippee, parent: sunfeast, aliases: [yippee, yipee], category: [noodles]}
+  top_ramen:    {display: Top Ramen, aliases: [top ramen], category: [noodles]}
+  lays:         {display: Lay's, aliases: [lays, lay s, lay's], category: [snacks]}
+  kurkure:      {display: Kurkure, aliases: [kurkure, kurkurey], category: [snacks]}
+  bingo:        {display: Bingo, aliases: [bingo], category: [snacks]}
+  haldiram:     {display: Haldiram's, aliases: [haldiram, haldirams, haldiram s, hldrm], category: [snacks, sauce]}
+  bikaji:       {display: Bikaji, aliases: [bikaji], category: [snacks]}
+  # chocolate
+  cadbury:      {display: Cadbury, aliases: [cadbury, cadburys, cdbry], category: [chocolate, biscuit]}
+  dairy_milk:   {display: Dairy Milk, parent: cadbury, aliases: [dairy milk, dairymilk, cdm], category: [chocolate]}
+  five_star:    {display: 5 Star, parent: cadbury, aliases: [five star, 5 star, 5star], category: [chocolate]}
+  perk:         {display: Perk, parent: cadbury, aliases: [perk], category: [chocolate]}
+  kitkat:       {display: KitKat, aliases: [kitkat, kit kat], category: [chocolate]}
+  munch:        {display: Munch, aliases: [munch], category: [chocolate]}
+  # dairy
+  amul:         {display: Amul, aliases: [amul, अमूल], category: [butter, milk, cheese, ghee, paneer, curd, chocolate]}
+  mother_dairy: {display: Mother Dairy, aliases: [mother dairy, motherdairy, md], category: [milk, curd, paneer, ghee]}
+  nestle:       {display: Nestle, aliases: [nestle], category: [milk, curd, coffee, chocolate, noodles]}
+  # staples
+  tata:         {display: Tata, aliases: [tata, tata sampann], category: [salt, tea, dal, spices]}
+  aashirvaad:   {display: Aashirvaad, aliases: [aashirvaad, ashirvad, aashirwad, ashirwad, aashirvad], category: [flour, salt, ghee, spices]}
+  fortune:      {display: Fortune, aliases: [fortune], category: [oil, rice, flour, besan]}
+  saffola:      {display: Saffola, aliases: [saffola], category: [oil]}
+  dhara:        {display: Dhara, aliases: [dhara], category: [oil]}
+  india_gate:   {display: India Gate, aliases: [india gate], category: [rice]}
+  everest:      {display: Everest, aliases: [everest], category: [spices]}
+  mdh:          {display: MDH, aliases: [mdh], category: [spices]}
+  catch:        {display: Catch, aliases: [catch], category: [spices, salt]}
+  red_label:    {display: Red Label, aliases: [red label, redlabel], category: [tea]}
+  taj_mahal:    {display: Taj Mahal, aliases: [taj mahal], category: [tea]}
+  bru:          {display: Bru, aliases: [bru], category: [coffee]}
+  nescafe:      {display: Nescafe, parent: nestle, aliases: [nescafe], category: [coffee]}
+  kissan:       {display: Kissan, aliases: [kissan, kisan], category: [sauce]}
+  # home and personal care
+  surf_excel:   {display: Surf Excel, aliases: [surf excel, surfexcel], category: [detergent]}
+  ariel:        {display: Ariel, aliases: [ariel], category: [detergent]}
+  tide:         {display: Tide, aliases: [tide], category: [detergent]}
+  rin:          {display: Rin, aliases: [rin], category: [detergent]}
+  wheel:        {display: Wheel, aliases: [wheel], category: [detergent]}
+  vim:          {display: Vim, aliases: [vim], category: [detergent]}
+  lifebuoy:     {display: Lifebuoy, aliases: [lifebuoy, lifeboy, lifebouy], category: [soap]}
+  lux:          {display: Lux, aliases: [lux], category: [soap]}
+  dettol:       {display: Dettol, aliases: [dettol], category: [soap]}
+  santoor:      {display: Santoor, aliases: [santoor, santur], category: [soap]}
+  dove:         {display: Dove, aliases: [dove], category: [soap, shampoo]}
+  clinic_plus:  {display: Clinic Plus, aliases: [clinic plus, clinicplus], category: [shampoo]}
+  head_shoulders: {display: Head & Shoulders, aliases: [head and shoulders, head & shoulders, h&s shampoo], category: [shampoo]}
+  colgate:      {display: Colgate, aliases: [colgate, clgt], category: [toothpaste, toothbrush]}
+  pepsodent:    {display: Pepsodent, aliases: [pepsodent], category: [toothpaste, toothbrush]}
+  close_up:     {display: Close Up, aliases: [close up, closeup], category: [toothpaste]}
+  dabur:        {display: Dabur, aliases: [dabur], category: [toothpaste, juice, sauce]}
+  patanjali:    {display: Patanjali, aliases: [patanjali, ptnjli], category: [toothpaste, ghee, flour, soap, shampoo]}
+  classmate:    {display: Classmate, aliases: [classmate], category: [stationery]}
+  eveready:     {display: Eveready, aliases: [eveready], category: [battery]}
+  cycle:        {display: Cycle, aliases: [cycle, cycle pure], category: [incense]}
+
+# ---------------------------------------------------------------- variants
+# words that describe a variant, not a different product (masala Maggi is still Maggi)
+variants: [masala, classic, original, gold, lite, light, toned, double toned, full cream, taaza, tazza,
+           chocolate cream, cream, elaichi, kesar, plain, salted, unsalted, spicy, tomato, magic, strong,
+           fresh, active, family pack, masala munch, powder, loose, bar, cashew, vanilla, value pack, mini, small, large, big, combo, new, special, premium,
+           sugar free, diet, zero, refill, pouch, jar, 2 minute, 2 min, instant]
+
+# ---------------------------------------------------------------- short forms
+# billing-software short forms that the automatic "letters in order" guess
+# (btr -> butter, ndl -> noodles) gets wrong or cannot guess. GUESS: extend.
+abbreviations:
+  gd: good
+  dm: dairy milk
+  msl: masala
+  wtr: water
+  ltr: litre
+  pkt: packet
+  pc: piece
+  tst: toast
+  mlk: milk
+  chkn: chicken
+  veg: vegetable
+  org: original
+  frsh: fresh
+  exl: excel
+  xl: excel
+  prl: parle
+  amu: amul
+  brit: britannia
+  ckie: cookie
+
+# ---------------------------------------------------------------- camera labels
+# what the camera may say, beyond brand / category names:
+#   stock COCO classes (Step 4 without fine-tuning) -> the categories they can be
+#   generic labels that say nothing about which product it is
+containers:
+  bottle:       [water, soft_drink, juice, oil, sauce, shampoo]
+  cup:          [curd, tea, coffee]
+  banana:       [fruit]
+  apple:        [fruit]
+  orange:       [fruit, juice]
+  carrot:       [vegetable]
+  donut:        [cake]
+  cake:         [cake]
+  sandwich:     [bread]
+  book:         [stationery]
+  cell phone:   [battery]
+  toothbrush:   [toothbrush]
+  remote:       [battery]
+generic: [product, object, item, unknown, thing, packet, saman, samaan]
+
+# words that carry no product meaning on a bill
+stopwords: [the, of, and, with, for, a, an, rs, mrp, inr, x, qty, nos, no, new, free, offer, combo, pack, pkt,
+            packet, piece, pcs, pc, each, per, ka, ki, ke, wala, wali]

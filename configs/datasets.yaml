@@ -1,0 +1,52 @@
+# Where each public dataset comes from and how its classes map to our 3 labels.
+# Our labels: normal, pick, conceal.
+# Public datasets only say "shoplifting or not", so they map to normal / conceal.
+# "pick" comes from your own clips (Step 2) since no public set labels it.
+
+root: data/raw
+
+datasets:
+  shoplifting_kaggle:
+    # GUESS: "the Kaggle Shoplifting dataset" has several uploads. This one is a
+    # labelled CCTV shoplifting set with YOLO boxes. Swap the slug if your guide
+    # names a different one (search kaggle.com for "shoplifting").
+    source: kaggle
+    slug: simuletic/cctv-shoplifting-detection-dataset-yolo-and-vlm
+    dest: data/raw/shoplifting_kaggle
+    # Folder-name keyword -> our label. Matched case-insensitively against the
+    # file's path, longest keyword wins. Check the folders after download and edit.
+    label_map:
+      non_shoplift: normal    # longer keywords are checked first,
+      non-shoplift: normal    # so these win over "shoplift"
+      shoplift: conceal
+      theft: conceal
+      normal: normal
+
+  ucf_crime_shoplifting:
+    # DCSASS is a Kaggle repack of UCF-Crime cut into short clips with labels.
+    # We keep only its Shoplifting folder. Official full UCF-Crime (~100 GB):
+    #   https://www.crcv.ucf.edu/projects/real-world/
+    source: kaggle
+    slug: mateohervas/dcsass-dataset
+    dest: data/raw/ucf_crime
+    keep_only: [Shoplifting]
+    label_map:
+      shoplifting: conceal
+
+  sku110k:
+    # Dense shelf images with product boxes (single class "object").
+    # Ultralytics downloads and converts it to YOLO format by itself.
+    source: ultralytics
+    yaml: SKU-110K.yaml
+    dest: data/raw/SKU-110K
+    size_note: about 13.6 GB download
+
+  mnnit_shoplifting:
+    # OPTIONAL extra: Indian store CCTV, CV Lab MNNIT Allahabad (Mendeley Data).
+    # Manual download (needs a browser click), then put it in dest.
+    source: manual
+    url: https://data.mendeley.com/datasets/r3yjf35hzr/1
+    dest: data/raw/mnnit_shoplifting
+    label_map:
+      shoplift: conceal
+      normal: normal
