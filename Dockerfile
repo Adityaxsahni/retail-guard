@@ -10,9 +10,11 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
+# Public address for canonical links / sitemap. Render passes RENDER_EXTERNAL_URL to the build.
 ARG NEXT_PUBLIC_SITE_URL=""
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+ARG RENDER_EXTERNAL_URL=""
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-$RENDER_EXTERNAL_URL}" npm run build
 
 # ---- 2. the Python server
 FROM python:3.12-slim-bookworm
