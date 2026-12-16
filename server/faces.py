@@ -107,15 +107,20 @@ class _Gallery:
         sig = self._signature(db)
         with self.lock:
             if sig != self.sig:
-                ids, vecs = {}, {}
+                ids, vecs, bad = {}, {}, []
                 for pid, m, blob in db.execute(sa.select(FaceProfile.id, FaceProfile.model, FaceProfile.embedding_enc)):
                     try:
                         v = decrypt(blob)
-                    except Exception:          # wrong key: skip, never crash the store
-                        log.error("face profile %s cannot be decrypted (FACE_KEY changed?)", pid)
+                    except Exception:          # wrong key: never crash the store
+                        bad.append(pid)
                         continue
                     ids.setdefault(m, []).append(pid)
                     vecs.setdefault(m, []).append(v)
+                if bad:
+                    # Profiles written under another FACE_KEY can never be matched again: erase them once
+                    # (one log line), instead of skipping them on every rebuild.
+                    drop_unreadable(db, bad)
+                    sig = self._signature(db)
                 self.ids = ids
                 self.mat = {m: np.stack(v) for m, v in vecs.items()}
                 self.sig = sig
@@ -335,6 +340,18 @@ def purge(db: Session):
         gallery.reset()
     db.flush()
     return len(old)
+
+
+def drop_unreadable(db: Session, ids):
+    """Delete profiles the current FACE_KEY cannot decrypt (the key was changed). Incidents stay, unlinked."""
+    from .services import audit
+    db.execute(sa.update(SecurityIncident).values(face_profile_id=None)
+               .where(SecurityIncident.face_profile_id.in_(ids)))
+    db.execute(sa.delete(FaceSighting).where(FaceSighting.profile_id.in_(ids)))
+    db.execute(sa.delete(FaceProfile).where(FaceProfile.id.in_(ids)))
+    audit(db, "system", "face.key_changed_purge", "face_profile", None, {"profiles": len(ids)})
+    db.flush()
+    log.warning("FACE_KEY changed: erased %d face profiles written with the old key (they cannot be read)", len(ids))
 
 
 def erase_all(db: Session, staff, reason):

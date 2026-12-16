@@ -202,3 +202,25 @@ def test_opencv_face_engine_on_a_real_photo():
     v2, _ = eng.embed(np.ascontiguousarray(img[:, ::-1]), Person(1, p.kpts, np.array([182, 0, 392, 500], np.float32)))
     assert v1.shape == (128,) and q > 0.85
     assert float(v1 @ v2) > 0.363                                   # same person, mirrored: still a match
+
+
+def test_face_key_change_erases_unreadable_profiles_once(api, edge, monkeypatch, caplog):
+    from server import db as dbm
+    from server import faces
+    from server.models import FaceProfile
+    _enable(api)
+    old = _face(edge, 1, 10)["visitor_code"]
+    _face(edge, 2, 11)
+    monkeypatch.setenv("FACE_KEY", "a-brand-new-key-for-this-store-0123456789")
+    monkeypatch.setattr(faces, "_key", None)
+    faces.gallery.reset()
+    caplog.clear()
+    again = _face(edge, 1, 12)
+    assert again["new"] and old                                 # old profile could not be read: a new one
+    _face(edge, 3, 13)
+    _face(edge, 1, 14)
+    msgs = [r.getMessage() for r in caplog.records if "FACE_KEY changed" in r.getMessage()]
+    assert len(msgs) == 1 and "erased 2" in msgs[0]
+    with dbm.session_scope() as s:
+        assert s.query(FaceProfile).count() == 2
+    monkeypatch.setattr(faces, "_key", None)
