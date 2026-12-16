@@ -1,5 +1,5 @@
 import type {
-  AlertLang, Camera, CheckFlagResult, Health, Incident, IncidentFilter, ResolveAction, SearchResult, Stats, StoreConfig, Terminal, User,
+  AlertLang, Camera, CheckFlagResult, Detections, Health, Incident, IncidentFilter, ResolveAction, SearchResult, Stats, StoreConfig, Terminal, User,
 } from './types';
 
 /**
@@ -18,6 +18,8 @@ export interface Backend {
   manualLock(code: string, reason: string): Promise<Terminal>;
   checkFlag(terminalCode: string, customerCode: string): Promise<CheckFlagResult>;
   cameras(): Promise<Camera[]>;
+  /** Boxes + body keypoints of the newest live frame of a camera. */
+  detections(cameraCode: string): Promise<Detections>;
   health(): Promise<Health>;
   config(): Promise<StoreConfig>;
   updateSettings(values: Record<string, number>): Promise<StoreConfig>;
@@ -26,7 +28,8 @@ export interface Backend {
   runWalkthrough(kind: string, customerCode?: string): Promise<{ customer_code: string; camera: string; action_at_s: number; expect_alert: boolean }>;
   /** A URL a video element or the browser can open, or null when no clip is ready. */
   clipUrl(incident: Incident): string | null;
-  snapshotUrl(cameraCode: string): string | null;
+  /** `at`: a frame_ts from detections(), so the picture is the frame the boxes belong to. */
+  snapshotUrl(cameraCode: string, at?: number): string | null;
 }
 
 export interface Walkthroughs {
@@ -161,7 +164,11 @@ export class HttpBackend implements Backend {
     const url = incident.clip?.url;
     return url ? `${this.base}${url}?token=${encodeURIComponent(this.token)}` : null;
   }
-  snapshotUrl(cameraCode: string) {
-    return `${this.base}/api/cameras/${encodeURIComponent(cameraCode)}/snapshot.jpg?token=${encodeURIComponent(this.token)}&t=${Date.now()}`;
+  detections(cameraCode: string) {
+    return this.req<Detections>(`/api/cameras/${encodeURIComponent(cameraCode)}/detections`);
+  }
+  snapshotUrl(cameraCode: string, at?: number) {
+    const q = at !== undefined ? `&at=${at}` : `&t=${Date.now()}`;
+    return `${this.base}/api/cameras/${encodeURIComponent(cameraCode)}/snapshot.jpg?token=${encodeURIComponent(this.token)}${q}`;
   }
 }

@@ -8,11 +8,13 @@
     python -m edge.worker --camera CAM-1-APPAREL --source data/demo/apparel.mp4 --loop
 
 Per frame:  read -> pose + track (YOLOv8-pose + ByteTrack, or the simulator) ->
+            products + bags (YOLOv8 + ByteTrack every 3rd frame, edge/objects.py) and who holds them ->
             blur heads (nothing leaves the box un-blurred) -> 5 s ring buffer ->
             ST-GCN detector -> on event: webhook POST /api/incidents at once (the
             POS hold starts now), keep recording 5 s, encode the 10 s MP4 and PUT it.
 Every ~0.12 s a small JPEG goes to POST /api/edge/frames/<camera> (Redis frame
-buffer -> live camera grid). Every 5 s a heartbeat reports FPS / latency and
+buffer -> live camera grid), with the boxes and body keypoints of that frame in
+X-Edge-Meta so the staff app can draw them over the picture. Every 5 s a heartbeat reports FPS / latency and
 fetches the store settings (thresholds, buffer lengths, cooldown).
 
 Environment: API_URL (default http://127.0.0.1:8000), EDGE_SECRET, EDGE_NODE.
@@ -31,6 +33,7 @@ import numpy as np
 
 from .client import EdgeClient
 from .detector import BehaviorDetector
+from .objects import associate, counts, scene
 from .ring_buffer import ClipRecorder, RingBuffer, blur_heads
 
 log = logging.getLogger("edge")
@@ -77,16 +80,19 @@ class Sender(threading.Thread):
 
 class CameraWorker(threading.Thread):
     def __init__(self, code, source, detector: BehaviorDetector, sender: Sender, settings, pose=None, sim=None,
-                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None, active=None, idle_fps=None):
+                 fps=15.0, push_fps=8.0, loop=False, encode_pool=None, active=None, idle_fps=None, objects=None):
         super().__init__(daemon=True, name=f"cam-{code}")
         self.code, self.source, self.det, self.sender = code, source, detector, sender
         self.pose, self.sim, self.fps, self.push_every, self.loop = pose, sim, fps, 1.0 / push_fps, loop
+        self.objects = objects                   # edge.objects.YoloObjects (real camera) or None
+        self.held = {}                           # track id -> (ts, product name) last time seen holding one
         self.settings = settings
         self.ring = RingBuffer(settings["buffer.pre_s"])
         self.recorders: list[ClipRecorder] = []
         self.pool = encode_pool or ThreadPoolExecutor(2)
         self.stop_flag = threading.Event()
-        self.stats = {"fps": 0.0, "latency_ms": None, "people": 0, "status": "OFFLINE", "events": 0}
+        self.stats = {"fps": 0.0, "latency_ms": None, "people": 0, "products": 0, "bags": 0, "status": "OFFLINE",
+                      "events": 0}
         self._last_push = 0.0
         # Event-driven mode (small servers): full rate only while active(ts) is true, else idle_fps
         # snapshots with no classification.
@@ -102,8 +108,8 @@ class CameraWorker(threading.Thread):
                     time.sleep(nxt - now)
                 now = time.time()
                 nxt = max(nxt + period, now)
-                img, people = self.sim.frame(now)
-                yield now, img, people
+                img, people, objs = self.sim.frame_full(now)
+                yield now, img, people, objs
             return
         src = int(self.source) if str(self.source).isdigit() else self.source
         is_file = isinstance(src, str) and Path(src).is_file()
@@ -125,7 +131,7 @@ class CameraWorker(threading.Thread):
                     due = t_start + n / vfps
                     if due > time.time():
                         time.sleep(due - time.time())
-                yield time.time(), img, None
+                yield time.time(), img, None, None
             cap.release()
             if is_file and not self.loop:
                 return
@@ -133,18 +139,27 @@ class CameraWorker(threading.Thread):
 
     def run(self):
         t_prev, ema = None, None
-        for ts, img, people in self.frames():
+        for ts, img, people, objs in self.frames():
             t0 = time.perf_counter()
             if img.shape[1] > 960:                       # keep the edge cheap
                 s = 960 / img.shape[1]
                 img = cv2.resize(img, (960, int(img.shape[0] * s)))
-                if people:
-                    for p in people:
-                        p.kpts[:, :2] *= s
+                for p in people or []:
+                    p.kpts[:, :2] *= s
+                    if p.box is not None:
+                        p.box = p.box * s
+                for o in objs or []:
+                    o.box = o.box * s
             if people is None:
                 people = self.pose(img)
+            if objs is None:
+                objs = self.objects(img) if self.objects is not None else []
             img = blur_heads(img, people)               # everyone, even low-confidence detections
             people = [p for p in people if p.track_id >= 0]
+            associate(objs, people)
+            for o in objs:
+                if o.held_by is not None:
+                    self.held[o.held_by] = (ts, o.name or o.label)
             self.ring.push(ts, img)
             for rec in self.recorders:
                 rec.feed(ts, img)
@@ -152,6 +167,7 @@ class CameraWorker(threading.Thread):
             for ev in (self.det.update(ts, people) if awake else []):
                 ev.update(camera_code=self.code, pre_event_s=self.settings["buffer.pre_s"],
                           post_event_s=self.settings["buffer.post_s"])
+                self._add_scene(ev, ts, people, objs)
                 self.sender.put("incident", ev)
                 self.recorders.append(ClipRecorder(ev, self.ring, self.settings["buffer.pre_s"],
                                                    self.settings["buffer.post_s"]))
@@ -165,15 +181,46 @@ class CameraWorker(threading.Thread):
                 small = img if img.shape[1] <= 640 else cv2.resize(img, (640, int(img.shape[0] * 640 / img.shape[1])))
                 ok, jpg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])
                 if ok:
-                    self.sender.put("frame", self.code, jpg.tobytes())
+                    self.sender.put("frame", self.code, jpg.tobytes(), self._scene_for(small, img, ts, people, objs))
             dt = (time.perf_counter() - t0) * 1000
             if t_prev:
                 inst = 1.0 / max(ts - t_prev, 1e-3)
                 ema = inst if ema is None else ema * 0.9 + inst * 0.1
             t_prev = ts
+            for tid in [t for t, (seen, _) in self.held.items() if ts - seen > 10]:
+                self.held.pop(tid, None)
             self.stats.update(fps=round(ema or 0, 1), latency_ms=round(dt, 1), people=len(people), status="ONLINE",
+                              **{k: v for k, v in counts(objs).items() if k != "held"},
                               stgcn_ms=self.det.latency_ms(), ring_frames=len(self.ring))
         self.stats["status"] = "OFFLINE"
+
+    def _scene_for(self, small, img, ts, people, objs):
+        """Boxes + keypoints in the pushed (possibly smaller) frame's pixels."""
+        sc = scene(people, objs, img.shape[1], img.shape[0], ts)
+        f = small.shape[1] / img.shape[1]
+        if f != 1:
+            for p in sc["people"]:
+                p["box"] = [round(v * f, 1) for v in p["box"]]
+                p["kpts"] = [None if k is None else [round(v * f, 1) for v in k] for k in p["kpts"]]
+            for o in sc["objects"]:
+                o["box"] = [round(v * f, 1) for v in o["box"]]
+            sc["w"], sc["h"] = small.shape[1], small.shape[0]
+        return sc
+
+    def _add_scene(self, ev, ts, people, objs):
+        """What the camera saw with this person at the moment of the event: their box, the products in
+        their hands, their bag, and the last product they held (it may already be hidden)."""
+        tid = ev["track_id"]
+        me = [p for p in people if p.track_id == tid]
+        mine = [o for o in objs if tid in (o.held_by, o.carried_by)]
+        sc = scene(me, mine, 0, 0)
+        last = self.held.get(tid)
+        ev["details"]["scene"] = {
+            "person_box": sc["people"][0]["box"] if sc["people"] else None,
+            "objects": [{k: o[k] for k in ("label", "name", "box", "score") if k in o} | {
+                "relation": "held" if "held_by" in o else "carried"} for o in sc["objects"]],
+            "last_held": {"name": last[1], "seconds_ago": round(ts - last[0], 1)} if last else None,
+        }
 
     def _finish_clip(self, rec: ClipRecorder):
         try:
@@ -206,6 +253,8 @@ class EdgeNode:
                     "node": self.client.node, "version": VERSION,
                     "model_info": {"pose": getattr(w0.pose, "name", "simulator (ground-truth keypoints + noise)")
                                    if w0 else None, "action": w0.det.model_name if w0 else None,
+                                   "objects": (getattr(w0.objects, "name", None) if w0 and w0.objects is not None
+                                               else "simulator (drawn products and bags)" if w0 and w0.sim else None),
                                    "trained_on": w0.det.meta.get("trained_on") if w0 else None},
                     "cameras": {w.code: w.stats for w in self.workers},
                     "stats": {**sys_stats, "queue": self.sender.q.qsize() if self.sender else None,
@@ -258,7 +307,8 @@ SIM_CAMERAS = [("CAM-G-ENTRY", "entry"), ("CAM-G-GROCERY", "grocery"), ("CAM-1-A
 
 
 def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAULT_MODEL, pose_weights=None,
-          imgsz=960, loop=False, ambient=True, client=None, settings=None, event_driven=False, idle_fps=1.0, director=None):
+          imgsz=960, loop=False, ambient=True, client=None, settings=None, event_driven=False, idle_fps=1.0, director=None,
+          object_weights="yolov8n.pt", object_every=3):
     from server.models import DEFAULT_SETTINGS
     client = client or EdgeClient(api_url, secret, node)
     sender = Sender(client)
@@ -281,9 +331,13 @@ def build(api_url, secret, node, sim=True, camera=None, source=None, model=DEFAU
     else:
         from .pose import YoloPose
         pose = YoloPose(pose_weights or "yolov8n-pose.pt", imgsz=imgsz)
+        objects = None
+        if object_weights:
+            from .objects import YoloObjects
+            objects = YoloObjects(object_weights, every=object_every)
         det = BehaviorDetector(model, cooldown_s=settings["cooldown_s"])
         workers.append(CameraWorker(camera, source, det, sender, dict(settings), pose=pose, loop=loop,
-                                    encode_pool=pool))
+                                    encode_pool=pool, objects=objects))
     return EdgeNode(client, workers, director, sender)
 
 
@@ -300,6 +354,9 @@ def main(argv=None):
     ap.add_argument("--pose-weights", default="yolov8n-pose.pt")
     ap.add_argument("--imgsz", type=int, default=960, help="YOLO input size; 960 finds small far-away people "
                     "(their heads must be blurred too), 640 is faster")
+    ap.add_argument("--object-weights", default="yolov8n.pt",
+                    help="products + bags: stock COCO yolov8n.pt, or the fine-tuned cv/deep best.pt; 'none' to skip")
+    ap.add_argument("--object-every", type=int, default=3, help="run the object detector every Nth frame")
     ap.add_argument("--no-ambient", action="store_true", help="sim: no random background shoppers")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -308,7 +365,8 @@ def main(argv=None):
     if not Path(a.model).is_file():
         ap.error(f"no model at {a.model}: run python -m edge.train first")
     node = build(a.api, a.secret, a.node, sim=a.sim, camera=a.camera, source=a.source, model=a.model,
-                 pose_weights=a.pose_weights, imgsz=a.imgsz, loop=a.loop, ambient=not a.no_ambient)
+                 pose_weights=a.pose_weights, imgsz=a.imgsz, loop=a.loop, ambient=not a.no_ambient,
+                 object_weights=None if a.object_weights == "none" else a.object_weights, object_every=a.object_every)
     node.start()
     log.info("edge node %s running %d camera(s) -> %s", a.node, len(node.workers), a.api)
     try:

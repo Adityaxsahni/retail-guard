@@ -403,7 +403,10 @@ def create_app(bus: Bus = None) -> FastAPI:
         data = await request.body()
         if len(data) > 2_000_000:
             raise HTTPException(413, "frame too large")
-        await asyncio.to_thread(bus.push_frame, camera_code, data, time.time(), cfg.frame_stream_len)
+        scene = request.headers.get("x-edge-meta") or ""     # boxes + keypoints (signed with the frame)
+        if len(scene) > 64_000:
+            scene = ""
+        await asyncio.to_thread(bus.push_frame, camera_code, data, time.time(), cfg.frame_stream_len, scene)
         return Response(status_code=204)
 
     @app.post("/api/edge/checkin", tags=["edge"], summary="Pass scanned at the entry: bind track id to customer code")
@@ -440,12 +443,22 @@ def create_app(bus: Bus = None) -> FastAPI:
                         "status": c.status, "is_entry": c.is_entry, "stream_url": c.stream_url,
                         "last_heartbeat_at": svc.iso(c.last_heartbeat_at), "fps": st.get("fps"),
                         "latency_ms": st.get("latency_ms"), "people": st.get("people"),
+                        "products": st.get("products"), "bags": st.get("bags"),
                         "buffered_frames": bus.frame_buffer_len(c.code)})
         return out
 
-    @app.get("/api/cameras/{code}/snapshot.jpg", tags=["cameras"], summary="Latest frame from the Redis frame buffer")
-    def snapshot(code: str, staff: Staff = Depends(current_staff)):
-        jpg, _ = bus.latest_frame(code)
+    @app.get("/api/cameras/{code}/detections", tags=["cameras"],
+             summary="Boxes (people, products, bags) and body keypoints of the newest buffered frame")
+    def detections(code: str, staff: Staff = Depends(current_staff)):
+        ts, sc = bus.latest_scene(code)
+        if ts is None:
+            raise HTTPException(404, "no frames buffered for this camera")
+        return {"camera": code, "frame_ts": ts, "scene": sc}
+
+    @app.get("/api/cameras/{code}/snapshot.jpg", tags=["cameras"], summary="Latest frame from the Redis frame buffer "
+             "(or the buffered frame with ?at=<frame_ts> from /detections, so the picture matches the boxes)")
+    def snapshot(code: str, at: float = Query(None), staff: Staff = Depends(current_staff)):
+        jpg, _ = bus.frame_at(code, at) if at is not None else bus.latest_frame(code)
         if not jpg:
             raise HTTPException(404, "no frames buffered for this camera")
         return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})

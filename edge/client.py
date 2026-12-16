@@ -56,8 +56,10 @@ class EdgeClient:
         return self._send("PUT", f"/api/edge/incidents/{event_uid}/clip", data, json.dumps(meta, separators=(",", ":")),
                           ctype=meta.get("mime_type", "video/mp4"), retries=5)
 
-    def frame(self, camera_code, jpeg: bytes):
-        return self._send("POST", f"/api/edge/frames/{camera_code}", jpeg, ctype="image/jpeg")
+    def frame(self, camera_code, jpeg: bytes, scene: dict = None):
+        """scene: boxes + keypoints of this frame (edge.objects.scene), signed with the frame."""
+        meta = json.dumps(scene, separators=(",", ":")) if scene else ""
+        return self._send("POST", f"/api/edge/frames/{camera_code}", jpeg, meta, ctype="image/jpeg")
 
     def heartbeat(self, payload):
         return self.post_json("/api/edge/heartbeat", payload)

@@ -1,5 +1,6 @@
 "use client";
 
+import { LayerToggles } from "@/components/LiveFrame";
 import { AppHead, CameraTile, ErrorNote, LoadingNote } from "@/components/staff";
 import { usePoll } from "@/lib/session";
 
@@ -17,8 +18,9 @@ export function CamerasView() {
             Every aisle, <em>no</em> faces.
           </>
         }
-        meta={cams.data ? `${online} of ${cams.data.length} online · frames shown with heads blurred · refreshed every few seconds` : "loading…"}
+        meta={cams.data ? `${online} of ${cams.data.length} online · heads blurred at the camera · people, products and bags outlined live` : "loading…"}
       />
+      <LayerToggles />
       {cams.error && <ErrorNote error={cams.error} onRetry={cams.reload} />}
       {cams.loading && <LoadingNote text="loading cameras…" />}
       {floors.map((f) => (

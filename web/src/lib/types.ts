@@ -109,7 +109,45 @@ export interface Camera extends CameraRef {
   fps: number | null;
   latency_ms: number | null;
   people: number | null;
+  products?: number | null;
+  bags?: number | null;
   buffered_frames: number | null;
+}
+
+/** One live frame's detections, in that frame's pixels (from the edge, edge/objects.py scene()). */
+export interface ScenePerson {
+  id: number;
+  score: number;
+  box: [number, number, number, number];
+  /** 17 COCO keypoints as [x, y] or null; head points 0-4 are always null (heads are blurred). */
+  kpts: ([number, number] | null)[];
+  /** Visitor id when face recognition is on and this person was recognised. */
+  visitor?: string | null;
+  watch?: boolean;
+}
+
+export interface SceneObject {
+  label: 'product' | 'bag' | string;
+  name: string;
+  box: [number, number, number, number];
+  score: number;
+  id?: number;
+  held_by?: number;
+  carried_by?: number;
+}
+
+export interface Scene {
+  w: number;
+  h: number;
+  ts?: number;
+  people: ScenePerson[];
+  objects: SceneObject[];
+}
+
+export interface Detections {
+  camera: string;
+  frame_ts: number;
+  scene: Scene | null;
 }
 
 export interface Stats {
