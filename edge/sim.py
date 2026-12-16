@@ -1,8 +1,12 @@
 """Simulated store cameras for hosting and testing without real CCTV.
 
-Each SimCamera draws a cartoon view of one store section (shelves / racks /
-counter) with cartoon shoppers whose bodies follow the same action programs
-as the synthetic training data (edge/synth.py). Its pose output is the
+Each SimCamera draws a simple 2D view of one store section (shelves / racks /
+counter) with flat shoppers whose bodies follow the same action programs
+as the synthetic training data (edge/synth.py). That picture feeds the edge
+pipeline (pose -> ST-GCN -> clips). The staff app draws the same shoppers as a
+lit 3D store in the browser instead (web/src/lib/sim3d/), from each actor's
+motion track (Actor.motion(), GET /api/cameras/<code>/motion): smooth 60 fps
+without any rendering work on a small server. Its pose output is the
 ground-truth skeleton plus noise: a STAND-IN for YOLOv8-pose, which cannot see
 cartoon people. With a real camera, `--pose yolo` is used instead and
 everything after the pose step is the same code.
@@ -20,6 +24,7 @@ Track ids are kept the same across cameras for a customer (a stand-in for
 cross-camera re-identification, which a real multi-camera store would need;
 see docs: limitations).
 """
+import collections
 import hashlib
 import math
 import threading
@@ -36,6 +41,9 @@ from .pose import Person
 from .synth import Body, duration, program, wrists_at, _side, REST
 
 W, H = 640, 360
+MOTION_FPS = 15        # samples per second in an actor's motion track (the 3D view interpolates between them)
+LEAD_S = 2.5           # new shoppers are scheduled this far ahead, so a 3D view polling every ~1 s never sees one pop in
+HISTORY_S = 30 * 60    # finished actors' motion is kept this long (3D replay of an incident)
 STORE_TZ = ZoneInfo("Asia/Kolkata")   # overlay clock in store time, like a real DVR
 SECTIONS = {
     "entry": {"title": "ENTRANCE", "color": (90, 120, 160)},
@@ -97,9 +105,42 @@ class Actor:
     bag: tuple = None                # (where, name): where = 11 / 12 (bag on the left / right hip) or 9 / 10 (in a hand)
     items: list = field(default_factory=list)     # (t0, t1, wrists, name, colour, item id): product in hand
 
+    _motion: dict = field(default=None, repr=False)
+
     @property
     def end(self):
         return self.start + sum(d for _, _, d in self.plan)
+
+    def motion(self):
+        """Everything a 3D view needs to draw this actor, at any moment of its visit: the body, its look and
+        MOTION_FPS samples of [root x, root y, left wrist (l, f, y), right wrist (l, f, y), walk phase or -1].
+        The browser rebuilds the full body from these with the same Body.pose() maths (web/src/lib/sim3d/body.ts),
+        so what it draws is what the camera worker classifies. Computed once per actor (a few ms)."""
+        if self._motion is None:
+            n = int(math.ceil((self.end - self.start) * MOTION_FPS)) + 1
+            frames = []
+            for i in range(n):
+                st = self.state(min(self.start + i / MOTION_FPS, self.end))
+                if st is None:
+                    break
+                root, (wl, wr), phase = st
+                frames.append([round(float(root[0]), 1), round(float(root[1]), 1),
+                               *[round(float(v), 4) for v in wl], *[round(float(v), 4) for v in wr],
+                               round(float(phase), 3) if phase is not None else -1])
+            b = self.body
+            self._motion = {
+                "key": f"{self.track_id}@{self.start:.2f}", "id": int(self.track_id), "t0": round(self.start, 3),
+                "t1": round(self.end, 3), "fps": MOTION_FPS,
+                "body": {"h": round(b.h, 1), "theta": round(b.theta, 4), "k": round(b.k, 4), "w": round(b.w, 4)},
+                "look": int(self.identity if self.identity is not None else self.track_id),
+                "shirt": [int(v) for v in self.shirt[::-1]],              # BGR -> RGB
+                "bag": [int(self.bag[0]), self.bag[1]] if self.bag else None,
+                "items": [[round(t0, 3), round(t1, 3), [int(w) for w in wr], name, [int(v) for v in col[::-1]], int(iid)]
+                          for t0, t1, wr, name, col, iid in self.items],
+                "watch": bool(self.watch),
+                "frames": frames,
+            }
+        return self._motion
 
     def state(self, now):
         """-> (root_xy, wrists, walk_phase) or None when gone."""
@@ -150,6 +191,7 @@ class SimCamera:
         self.identities = {}             # track id -> identity of the people in view (SimFaces)
         self.lock = threading.Lock()
         self.rng = np.random.default_rng(seed)
+        self.past = collections.deque()  # actors that left the view (motion kept HISTORY_S for 3D replays)
 
     def add(self, actor):
         with self.lock:
@@ -159,6 +201,27 @@ class SimCamera:
         """Is a scripted customer in view (an event-driven edge box runs full rate then)?"""
         with self.lock:
             return any(a.watch and a.start - margin <= now <= a.end + margin for a in self.actors)
+
+    def _retire(self, now):
+        """Move actors that have left into `past` (caller holds the lock)."""
+        keep = []
+        for a in self.actors:
+            (keep if now <= a.end + 0.1 else self.past).append(a)
+        self.actors = keep
+        while self.past and self.past[0].end < now - HISTORY_S:
+            self.past.popleft()
+
+    def motion(self, t0, t1, have=()):
+        """Actors visible at any time in [t0, t1] (past, present or already scheduled), as Actor.motion() dicts.
+        Actors whose key is in `have` come back without their samples (the caller has them)."""
+        with self.lock:
+            self._retire(time.time())
+            acts = [a for a in list(self.past) + self.actors if a.start <= t1 and a.end >= t0]
+        out = []
+        for a in sorted(acts, key=lambda a: a.start):
+            m = a.motion()
+            out.append({k: v for k, v in m.items() if k != "frames"} if m["key"] in have else m)
+        return out
 
     def frame(self, now):
         """-> (BGR frame, [Person]) at time `now` (people's heads NOT blurred yet)."""
@@ -171,7 +234,7 @@ class SimCamera:
         img = self.bg.copy()
         people, objs = [], []
         with self.lock:
-            self.actors = [a for a in self.actors if now <= a.end + 0.1]
+            self._retire(now)
             acts = list(self.actors)
         self.identities = {a.track_id: a.identity for a in acts if a.identity is not None}
         acts.sort(key=lambda a: a.state(now)[0][1] if a.state(now) else 0)
@@ -257,6 +320,7 @@ class SimDirector:
         self.next_track = 100
         self.ambient = ambient
         self.ambient_gap = (6.0, 14.0)  # seconds between background shoppers per camera
+        self.max_ambient = 2             # no new background shopper while this many people are in view
         self.next_ambient = {c.code: 0.0 for c in cameras}
         self.next_customer = 2001
         self.side_effects = []          # (due_ts, callable) run by the worker
@@ -285,9 +349,13 @@ class SimDirector:
             self.next_item += 1
         return out
 
-    def _body(self):
-        return Body(self.rng, h=float(self.rng.uniform(150, 210)), theta=float(self.rng.choice([-1, 1]) *
-                                                                                 self.rng.uniform(0.9, 1.4)))
+    def _body(self, y=237.0):
+        """A shopper whose hip line is at image row y. Size follows distance from the camera (lower in the
+        picture = nearer = bigger), +-7% for tall and short people; the same random draws as before, so
+        scenarios replay the same."""
+        u = float(self.rng.uniform(150, 210))
+        h = (178.0 + (y - 237.0) * 1.3) * (0.93 + 0.14 * (u - 150) / 60)
+        return Body(self.rng, h=h, theta=float(self.rng.choice([-1, 1]) * self.rng.uniform(0.9, 1.4)))
 
     def _walk(self, x0, x1, y, speed=60.0):
         return ("walk", {"from": np.float32([x0, y]), "to": np.float32([x1, y])}, abs(x1 - x0) / speed)
@@ -297,11 +365,11 @@ class SimDirector:
         if not self.ambient:
             return
         for code, cam in self.cams.items():
-            if now < self.next_ambient[code] or len(cam.actors) >= 2:
+            if now < self.next_ambient[code] or len(cam.actors) >= self.max_ambient:
                 continue
             self.next_ambient[code] = now + float(self.rng.uniform(*self.ambient_gap))
-            body = self._body()
             y = float(self.rng.uniform(215, 260))
+            body = self._body(y)
             d = 1 if self.rng.random() < 0.5 else -1
             body.theta = abs(body.theta) * d
             x0, x1 = (-40, W + 40) if d > 0 else (W + 40, -40)
@@ -315,9 +383,10 @@ class SimDirector:
                 v, steps, key = None, [], 0
                 plan = [self._walk(x0, x1, y, float(self.rng.uniform(50, 80)))]
             self.next_track += 1
-            a = Actor(self.next_track, body, SHIRTS[int(self.rng.integers(len(SHIRTS)))], plan, now)
+            t0 = now + LEAD_S
+            a = Actor(self.next_track, body, SHIRTS[int(self.rng.integers(len(SHIRTS)))], plan, t0)
             if v:
-                a.items = self._items("NORMAL", v, steps, key, now + plan[0][2])
+                a.items = self._items("NORMAL", v, steps, key, t0 + plan[0][2])
             a.bag = self._ambient_bag(v, steps)
             a.identity = self._ambient_identity()
             cam.add(a)
@@ -336,15 +405,17 @@ class SimDirector:
 
     def scenario(self, kind, customer_code=None, camera_kind=None, start=None):
         """Start a scripted customer. Returns a description (shown in the staff app after a walk-through)."""
-        now = start or time.time()
+        real = time.time()
+        now = start or real + LEAD_S       # live: a moment ahead, so 3D views have the shopper before they appear
+        ref = now if start else real
         code = customer_code or f"C-{self.next_customer}"
         self.next_customer += 1
         self.next_track += 1
         tid = self.next_track
-        body = self._body()
+        y = 240.0
+        body = self._body(y)
         body.theta = abs(body.theta)
         shirt = SHIRTS[int(self.rng.integers(len(SHIRTS)))]
-        y = 240.0
         t = now
         # 1) entry: walk in, scan pass (check-in binds this track id to the pass code)
         if "entry" in self.by_kind:
@@ -386,10 +457,11 @@ class SimDirector:
         # 3) walk to billing
         if "billing" in self.by_kind:
             plan = [self._walk(-40, 170, y + 10), ("act", {"at": np.float32([170, y + 10]),
-                                                           "steps": [{"d": 3.0, "L": None, "R": None}]}, 3.0)]
+                                                           "steps": [{"d": 3.0, "L": None, "R": None}]}, 3.0),
+                    self._walk(170, W + 40, y + 10)]                      # pays, then walks out
             self.by_kind["billing"].add(Actor(tid, body, shirt, plan, t + 0.5, code, identity=self.customer_identity(code)))
         desc = {"scenario": kind, "customer_code": code, "track_id": tid, "camera": cam.code, "variant": variant,
-                "starts_in_s": round(t_cam - now, 1), "action_at_s": round(t_cam - now + walk_in, 1),
+                "starts_in_s": round(t_cam - ref, 1), "action_at_s": round(t_cam - ref + walk_in, 1),
                 "expect_alert": kind in ("conceal", "damage")}
         self.log.append(desc)
         return desc

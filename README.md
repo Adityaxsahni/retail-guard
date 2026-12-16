@@ -31,6 +31,15 @@ On the free server (0.1 CPU) the edge node runs **event-driven**: cameras send a
 full rate (15 fps pose -> ST-GCN) only while a customer is acting in view. `LIVE_CAMERAS=full` classifies every
 frame of every camera, as an in-store edge box does; that needs about one CPU core.
 
+**3D camera view.** The staff app draws each simulated camera as a lit 3D store in the browser (three.js,
+`web/src/lib/sim3d/`) at the screen's frame rate, instead of showing the 1 fps snapshots. The server sends only
+each shopper's movement once (`GET /api/cameras/{code}/motion`, `Actor.motion()` in `edge/sim.py`); the browser
+rebuilds the same skeleton the ST-GCN classifies (a port of `Body.pose()`, checked against it in
+`body.test.ts`), adds bodies, clothes, shelves and products, pixelates heads, and draws boxes and keypoints from
+the 3D bodies. The incident page replays the alert's 10 seconds in 3D (motion kept 30 minutes) next to the
+recorded clip. Real cameras, and browsers without WebGL, get the camera's JPEG frames as before. The recorded
+evidence clips are still the simple 2D picture the pipeline sees.
+
 | | |
 |---|---|
 | Website | what it does, how it works, measured results with caveats, hardware and setup, privacy |

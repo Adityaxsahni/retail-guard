@@ -300,6 +300,34 @@ def add_walkthrough_routes(app, director):
         routes.insert(0, routes.pop())
 
 
+def add_motion_routes(app, director):
+    """GET /api/cameras/{code}/motion: the simulated shoppers of one camera as motion tracks, so the staff app
+    can draw the camera as a 3D store at the screen's frame rate (web/src/lib/sim3d/). The server only samples
+    each shopper's movement once (a few ms); the browser does all the drawing. Only exists when the cameras
+    are simulated: a real camera's picture is the real picture."""
+    from fastapi import Depends, HTTPException, Query
+
+    from .security import current_staff
+
+    def motion(code: str, start: float = Query(None, alias="from"), end: float = Query(None, alias="to"),
+               have: str = Query("", max_length=4000), staff=Depends(current_staff)):
+        cam = director.cams.get(code)
+        if cam is None:
+            raise HTTPException(404, "not a simulated camera")
+        now = time.time()
+        t0 = now - 2 if start is None else start
+        t1 = now + 8 if end is None else end
+        if t1 < t0 or t1 - t0 > 600:
+            raise HTTPException(422, "from/to must span 0-600 s")
+        return {"camera": code, "kind": cam.kind, "now": round(now, 3), "w": 640, "h": 360,
+                "actors": cam.motion(t0, t1, set(filter(None, have.split(","))))}
+
+    app.add_api_route("/api/cameras/{code}/motion", motion, methods=["GET"], tags=["cameras"],
+                      summary="Simulated camera: shoppers' motion tracks for the 3D view (from/to: unix seconds)")
+    routes = app.router.routes
+    routes.insert(0, routes.pop())
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
@@ -331,8 +359,12 @@ def main(argv=None):
         from edge.sim import SimCamera, SimDirector
         from edge.worker import SIM_CAMERAS
         director = SimDirector([SimCamera(code, kind, seed=i) for i, (code, kind) in enumerate(SIM_CAMERAS)])
-        director.ambient_gap = (20.0, 45.0)
+        # Background shoppers only cost 1 fps snapshots in event mode (no classification), and the staff app
+        # draws them in 3D in the browser, so the floor can look busy without loading the server.
+        director.ambient_gap = (8.0, 20.0) if mode == "event" else (20.0, 45.0)
+        director.max_ambient = 3 if mode == "event" else 2
         add_walkthrough_routes(app, director)
+        add_motion_routes(app, director)
 
     server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_level="info", access_log=False,
                                            proxy_headers=True, forwarded_allow_ips="*"))

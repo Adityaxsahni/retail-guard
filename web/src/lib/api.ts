@@ -1,3 +1,4 @@
+import type { MotionFeedData } from './sim3d/types';
 import type {
   AlertLang, Camera, CheckFlagResult, Detections, Visitor, VisitorDetail, VisitorList, Health, Incident, IncidentFilter, ResolveAction, SearchResult, Stats, StoreConfig, Terminal, User,
 } from './types';
@@ -20,6 +21,8 @@ export interface Backend {
   cameras(): Promise<Camera[]>;
   /** Boxes + body keypoints of the newest live frame of a camera. */
   detections(cameraCode: string): Promise<Detections>;
+  /** Simulated cameras only: the shoppers' motion tracks for the 3D view (404 for a real camera). */
+  motion?(cameraCode: string, opts?: { from?: number; to?: number; have?: string[] }): Promise<MotionFeedData>;
   health(): Promise<Health>;
   config(): Promise<StoreConfig>;
   updateSettings(values: Record<string, number>): Promise<StoreConfig>;
@@ -191,6 +194,13 @@ export class HttpBackend implements Backend {
   }
   detections(cameraCode: string) {
     return this.req<Detections>(`/api/cameras/${encodeURIComponent(cameraCode)}/detections`);
+  }
+  motion(cameraCode: string, opts: { from?: number; to?: number; have?: string[] } = {}) {
+    const p = new URLSearchParams();
+    if (opts.from !== undefined) p.set('from', opts.from.toFixed(2));
+    if (opts.to !== undefined) p.set('to', opts.to.toFixed(2));
+    if (opts.have?.length) p.set('have', opts.have.join(','));
+    return this.req<MotionFeedData>(`/api/cameras/${encodeURIComponent(cameraCode)}/motion?${p}`);
   }
   snapshotUrl(cameraCode: string, at?: number) {
     const q = at !== undefined ? `&at=${at}` : `&t=${Date.now()}`;

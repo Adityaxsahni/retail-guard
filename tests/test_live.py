@@ -104,3 +104,39 @@ def test_managed_postgres_urls_get_the_psycopg_driver():
     assert _db_url("postgres://u:p@h:5432/d") == "postgresql+psycopg://u:p@h:5432/d"
     assert _db_url("postgresql://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
     assert _db_url("sqlite:///x.db") == "sqlite:///x.db"
+
+
+def test_motion_tracks_for_the_3d_view(api):
+    """Simulated cameras publish each shopper's motion once; the staff app draws them in 3D from it."""
+    import time
+
+    from edge.sim import LEAD_S, MOTION_FPS, SimCamera, SimDirector
+    from server.live import add_motion_routes
+
+    cam = SimCamera("CAM-1-ELECTRO", "electronics", seed=1)
+    d = SimDirector([cam], seed=3, ambient=False)
+    desc = d.scenario("conceal", "C-9")
+    add_motion_routes(api.app, d)
+    h = login(api)
+    assert api.get("/api/cameras/CAM-1-ELECTRO/motion").status_code == 401
+    assert api.get("/api/cameras/NOPE/motion", headers=h).status_code == 404
+    now = time.time()
+    r = api.get(f"/api/cameras/CAM-1-ELECTRO/motion?from={now}&to={now + 60}", headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["kind"] == "electronics" and abs(body["now"] - now) < 5
+    (a,) = body["actors"]
+    assert a["id"] == desc["track_id"] and a["t0"] >= now + LEAD_S - 1     # scheduled ahead: no pop-in
+    assert len(a["frames"]) >= (a["t1"] - a["t0"]) * MOTION_FPS
+    assert all(len(f) == 9 for f in a["frames"])
+    assert a["items"] and a["items"][0][3]                                   # the product it picks up
+    # samples are the same body the camera worker classifies
+    from edge.synth import Body
+    act = cam.actors[0]
+    i = 40
+    st = act.state(act.start + i / MOTION_FPS)
+    assert a["frames"][i][:2] == [round(float(st[0][0]), 1), round(float(st[0][1]), 1)]
+    assert isinstance(act.body, Body)
+    # a caller that already has the samples gets the actor without them
+    r = api.get(f"/api/cameras/CAM-1-ELECTRO/motion?from={now}&to={now + 60}&have={a['key']}", headers=h)
+    assert "frames" not in r.json()["actors"][0]

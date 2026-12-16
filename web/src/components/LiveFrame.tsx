@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "@/lib/session";
+import type { Feed, View } from "@/lib/sim3d/engine";
+import type { LiveFeed } from "@/lib/sim3d/feed";
 import type { Scene } from "@/lib/types";
 
 /** Which overlay layers are drawn over camera pictures. Kept per device (localStorage). */
@@ -155,16 +157,82 @@ export function SceneOverlay({ scene, layers, compact = false }: { scene: Scene;
 }
 
 /**
- * A camera's live picture (heads blurred at the edge) with boxes and body keypoints drawn on top.
- * Asks for the newest detections, then loads exactly that frame, so boxes and picture always match.
+ * A simulated camera drawn as a 3D store by the page's WebGL engine (lib/sim3d), at the screen's frame rate.
+ * The canvas is 16:9 and cropped to the tile like the camera picture.
  */
-export function LiveFrame({ code, alt, className = "", every = 900, compact = false }: { code: string; alt: string; className?: string; every?: number; compact?: boolean }) {
+export function Camera3D({ feed, code, className = "", compact = false, badge, showFps = false }: { feed: Feed; code: string; className?: string; compact?: boolean; badge?: string; showFps?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [layers] = useLayers();
+  const layersRef = useRef(layers);
+  useEffect(() => {
+    layersRef.current = layers;
+  }, [layers]);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    let view: View | null = null;
+    let io: IntersectionObserver | null = null;
+    let alive = true;
+    let eng: { add(v: View): void; remove(v: View): void } | null = null;
+    import("@/lib/sim3d/engine").then(({ getEngine }) => {
+      eng = getEngine();
+      if (!alive || !eng) return;
+      view = { canvas, feed, code, compact, badge, showFps, layers: () => layersRef.current, visible: true, fps: 0 };
+      eng.add(view);
+      io = new IntersectionObserver(([e]) => {
+        if (view) view.visible = e.isIntersecting;
+      });
+      io.observe(canvas);
+    });
+    return () => {
+      alive = false;
+      io?.disconnect();
+      if (eng && view) eng.remove(view);
+    };
+  }, [feed, code, compact, badge, showFps]);
+  return <canvas ref={ref} className={`block h-full w-full object-cover ${className}`} />;
+}
+
+/**
+ * A camera's live picture (heads blurred at the edge) with boxes and body keypoints drawn on top.
+ *
+ * Simulated cameras are drawn as a 3D store in the browser at the screen's frame rate (the server only sends
+ * the shoppers' movement, GET /api/cameras/{code}/motion). A real camera, an older server or a browser without
+ * WebGL gets the camera's JPEG frames: it asks for the newest detections, then loads exactly that frame, so
+ * boxes and picture always match.
+ */
+export function LiveFrame({ code, alt, className = "", every = 900, compact = false, showFps = false }: { code: string; alt: string; className?: string; every?: number; compact?: boolean; showFps?: boolean }) {
   const { backend } = useSession();
   const [layers] = useLayers();
   const [frame, setFrame] = useState<{ src: string; scene: Scene | null } | null>(null);
+  // null: still finding out; true: 3D view; false: JPEG frames
+  const [feed, setFeed] = useState<LiveFeed | null>(null);
+  const [use3d, setUse3d] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!backend) return;
+    let alive = true;
+    let f: LiveFeed | null = null;
+    const motion = backend.motion?.bind(backend);
+    Promise.all([import("@/lib/sim3d/engine"), import("@/lib/sim3d/feed")])
+      .then(([{ getEngine }, { LiveFeed }]) => {
+        if (!alive) return;
+        if (!motion || !getEngine()) {
+          setUse3d(false);
+          return;
+        }
+        f = new LiveFeed(code, motion, backend.detections.bind(backend), (ok) => alive && setUse3d(ok)).start();
+        setFeed(f);
+      })
+      .catch(() => alive && setUse3d(false));
+    return () => {
+      alive = false;
+      f?.stop();
+    };
+  }, [backend, code]);
+
+  useEffect(() => {
+    if (!backend || use3d !== false) return;
     let alive = true;
     let last = -1;
     const tick = async () => {
@@ -190,8 +258,14 @@ export function LiveFrame({ code, alt, className = "", every = 900, compact = fa
       alive = false;
       clearInterval(t);
     };
-  }, [backend, code, every]);
+  }, [backend, code, every, use3d]);
 
+  if (use3d && feed)
+    return (
+      <div className={`relative overflow-hidden bg-black ${className}`} role="img" aria-label={`${alt} (simulated camera, drawn in 3D)`}>
+        <Camera3D feed={feed} code={code} compact={compact} showFps={showFps} />
+      </div>
+    );
   if (!frame) return <div className={`animate-pulse bg-surface-2 ${className}`} />;
   return (
     <div className={`relative overflow-hidden bg-black ${className}`}>
