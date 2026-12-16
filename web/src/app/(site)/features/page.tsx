@@ -59,10 +59,10 @@ export default function FeaturesPage() {
               eyebrow="01 · Detection"
               title={
                 <>
-                  It reads <em>movement</em>, not faces.
+                  It reads <em>movement</em>, then faces if you allow it.
                 </>
               }
-              lead="YOLOv8-pose finds 17 body points per person, ByteTrack keeps a temporary ID across frames, and an ST-GCN (a spatial temporal graph network) reads the skeleton as a graph over 30 frames, two seconds of video."
+              lead="YOLOv8-pose finds 17 body points per person, YOLOv8 finds products and bags and who holds them, ByteTrack keeps a temporary ID across frames, and an ST-GCN (a spatial temporal graph network) reads the skeleton as a graph over 30 frames, two seconds of video. With face recognition on, OpenCV YuNet and SFace add a visitor code."
             />
             <div className="mt-5 flex flex-wrap gap-2">
               <Chip tone="accent">concealment</Chip>
@@ -282,7 +282,7 @@ export default function FeaturesPage() {
           />
           <ul className="mt-6 grid gap-3 md:grid-cols-3">
             {[
-              { icon: EyeOffIcon, t: "No face recognition", d: "No face images, embeddings or watch lists. Heads are blurred before any frame leaves the camera box." },
+              { icon: EyeOffIcon, t: "Face recognition, on your terms", d: "Off until your consent notice is up. Encrypted templates, no pictures, 30-day retention, erase on request. Heads stay blurred in every frame." },
               { icon: PersonIcon, t: "No automatic action", d: "It never calls security, locks doors or bans anyone. It holds one till for one review." },
               { icon: DatabaseIcon, t: "No personal data by default", d: "Name and phone stay empty unless the store turns on consent-based storage." },
             ].map(({ icon: Icon, t, d }) => (

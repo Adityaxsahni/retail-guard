@@ -54,6 +54,18 @@ def init_schema():
         upgrade_head(eng)
     else:
         Base.metadata.create_all(eng)
+        _sqlite_add_columns(eng)
+
+
+def _sqlite_add_columns(eng):
+    """create_all does not add columns to tables of an older SQLite demo database: add the new ones."""
+    new = {"security_incidents": [("face_profile_id", "INTEGER REFERENCES face_profiles(id) ON DELETE SET NULL")]}
+    with eng.begin() as c:
+        for table, cols in new.items():
+            have = {r[1] for r in c.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for name, ddl in cols:
+                if name not in have:
+                    c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
 
 @contextmanager

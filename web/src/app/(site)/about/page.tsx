@@ -21,7 +21,7 @@ const PLAN = [
 ];
 
 const FAQ = [
-  ["Does it recognise faces?", "No. Heads are blurred before anything is saved, and there is no face model in the system."],
+  ["Does it recognise faces?", "Only if the store turns it on after putting up the consent notice. It then keeps a coded, encrypted face template per visitor (never a picture), deletes it 30 days after the last visit or when the customer asks, and a match only informs staff. Frames and clips keep heads blurred."],
   ["Can it stop a customer from leaving?", "No. It can hold one till's checkout for one customer until a supervisor reviews a clip. It never controls doors or calls anyone."],
   ["What if the alert is wrong?", "The supervisor clears it as a false alarm and the hold is released at once. The false-alarm rate is shown on the dashboard so the store can raise the threshold."],
   ["What if the internet or the server goes down?", "Everything runs inside the store, so the internet is not needed. If the till cannot reach the store server, the store chooses fail-open (bill normally) or fail-closed (ask a supervisor)."],

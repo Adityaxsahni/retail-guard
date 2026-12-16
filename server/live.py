@@ -233,7 +233,11 @@ def prepare(cfg, bus):
         th = 0.93 if camera_mode() == "full" else 0.85
         with dbm.session_scope() as s:
             st = s.scalar(sa.select(Store))
-            for k, v in (("threshold.CONCEALMENT", th), ("threshold.DAMAGE", th)):
+            # The hosted store is simulated (no real people), so face recognition is on there to show it;
+            # a real store starts with it off until an admin confirms the consent notice.
+            for k, v in (("threshold.CONCEALMENT", th), ("threshold.DAMAGE", th),
+                         ("face.enabled", int(os.environ.get("LIVE_FACES", "1"))),
+                         ("face.signage_confirmed", int(os.environ.get("LIVE_FACES", "1")))):
                 if s.get(StoreSetting, (st.id, k)) is None:
                     s.add(StoreSetting(store_id=st.id, key=k, value=v))
     days = int(os.environ.get("HISTORY_DAYS", "7"))

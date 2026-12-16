@@ -21,7 +21,7 @@ const STEPS = [
   { t: "Add cameras", c: "Staff app → Settings → Cameras", d: "Add each camera's RTSP address, floor and section, and mark the entrance camera." },
   { t: "Start the edge worker", c: "python -m edge.worker --camera CAM-1-APPAREL --source rtsp://…", d: "One worker per camera stream." },
   { t: "Connect the till", c: "POST /api/pos/check-flag", d: "The billing app calls this before billing, or embeds pos/interlock.py." },
-  { t: "Put up consent signs", c: "Entrance and billing counter", d: "Tell shoppers that CCTV is analysed for movement, that faces are not stored, and who to ask." },
+  { t: "Put up consent signs", c: "Entrance and billing counter", d: "Tell shoppers that CCTV is analysed for movement and, if you turn it on, face recognition; how long templates are kept, and who to ask to opt out or delete." },
   { t: "Tune on your own clips", c: "a week of normal shopping", d: "Check false alarms, then raise or lower thresholds in Settings." },
 ];
 

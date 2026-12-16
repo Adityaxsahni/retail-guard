@@ -3,7 +3,11 @@ the Alembic migration, docs/reference/schema.sql and the ER diagram are all
 generated from it (scripts/gen_docs.py).
 
 Privacy rules built into the schema (DPDP Act 2023):
-  * no table has a face image, face embedding or body template;
+  * no table has a face IMAGE. Face recognition (off until the store confirms its
+    consent notice / signage) keeps only a 128-number face embedding per
+    visitor, AES-GCM encrypted (face_profiles.embedding_enc), under a
+    pseudonymous visitor code. Profiles not seen for `face.retention_days` are
+    deleted, and staff erase one on request (DPDP right to erasure);
   * customers are identified by `external_code`, the code on the store pass /
     QR they scan. `name` and `phone` exist because the spec lists them, but
     stay NULL unless ALLOW_CUSTOMER_PII is on (written consent);
@@ -225,9 +229,47 @@ class SecurityIncident(Base):
     resolution_note: Mapped[str | None] = mapped_column(sa.Text)
     details: Mapped[dict | None] = mapped_column(JSONType)              # scores per window, items, etc.
 
+    # recognised visitor (face recognition on): NULL when off, unknown, or the profile was erased
+    face_profile_id: Mapped[int | None] = mapped_column(sa.ForeignKey("face_profiles.id", ondelete="SET NULL"),
+                                                        index=True)
+
     clips: Mapped[list["IncidentClip"]] = relationship(back_populates="incident", order_by="IncidentClip.id")
     camera: Mapped[Camera | None] = relationship()
     customer: Mapped[Customer | None] = relationship()
+
+
+class FaceProfile(Base):
+    """One recognised visitor (face recognition on). No photo: an encrypted face embedding
+    (AES-GCM, key FACE_KEY) and a pseudonymous code. Deleted after `face.retention_days`
+    without a visit (watchlisted: `face.watch_retention_days`), or at once on request."""
+    __tablename__ = "face_profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(sa.ForeignKey("stores.id"))
+    visitor_code: Mapped[str | None] = mapped_column(sa.String(16), unique=True)   # V-00001
+    embedding_enc: Mapped[bytes] = mapped_column(sa.LargeBinary)     # nonce + AES-GCM(float32 vector)
+    model: Mapped[str] = mapped_column(sa.String(40))                # embedding model (only same-model vectors match)
+    samples: Mapped[int] = mapped_column(default=1)                  # sightings averaged into the embedding
+    visit_count: Mapped[int] = mapped_column(default=1)
+    first_seen_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(TS, default=utcnow, index=True)
+    customer_id: Mapped[int | None] = mapped_column(sa.ForeignKey("customers.id", ondelete="SET NULL"))
+    watch: Mapped[bool] = mapped_column(default=False)               # staff watchlist (a person decides)
+    watch_reason: Mapped[str | None] = mapped_column(sa.Text)
+    watch_by: Mapped[int | None] = mapped_column(sa.ForeignKey("users.id"))
+    watch_at: Mapped[datetime | None] = mapped_column(TS)
+    updated_at: Mapped[datetime] = mapped_column(TS, default=utcnow, onupdate=utcnow)
+
+
+class FaceSighting(Base):
+    """A recognised visitor seen on a camera (one row per track, not per frame)."""
+    __tablename__ = "face_sightings"
+    __table_args__ = (sa.Index("ix_face_sightings_track", "track_id", "seen_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(sa.ForeignKey("face_profiles.id", ondelete="CASCADE"), index=True)
+    camera_id: Mapped[int | None] = mapped_column(sa.ForeignKey("cameras.id"))
+    track_id: Mapped[int | None] = mapped_column()
+    similarity: Mapped[float | None] = mapped_column(sa.Float)     # cosine to the profile, None = new profile
+    seen_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
 
 
 class IncidentClip(Base):
@@ -346,4 +388,12 @@ DEFAULT_SETTINGS = {
     "window_frames": 30,             # ST-GCN window: 30 frames = 2 s at 15 fps
     "lock_on": ["CONCEALMENT", "DAMAGE"],   # behaviours that put a hold on the POS
     "clip_retention_days": 30,       # GUESS: delete clips of closed incidents after 30 days
+    # Face recognition (server/faces.py). OFF until an admin confirms the consent notice is up
+    # (face.signage_confirmed = 1): DPDP Act 2023 needs notice + consent before processing.
+    "face.enabled": 0,
+    "face.signage_confirmed": 0,
+    "face.match_threshold": 0.363,   # cosine similarity, OpenCV SFace's published threshold (LFW)
+    "face.retention_days": 30,       # GUESS: delete visitor profiles not seen for 30 days
+    "face.watch_retention_days": 180,   # GUESS: watchlisted profiles kept longer, still not forever
+    "face.watch_alerts": 1,          # tell staff when a watchlisted visitor is seen (never an automatic hold)
 }

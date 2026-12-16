@@ -89,5 +89,22 @@ describe('HttpBackend talks to the store server', () => {
     expect(api.clipUrl({ clip: { url: '/api/incidents/3/clip' } } as never)).toBe('https://store.example.com/api/incidents/3/clip?token=a%20b');
     expect(api.clipUrl({ clip: null } as never)).toBeNull();
     expect(api.snapshotUrl('CAM-1')).toContain('/api/cameras/CAM-1/snapshot.jpg?token=a%20b');
+    expect(api.snapshotUrl('CAM-1', 1765.25)).toMatch(/snapshot\.jpg\?token=a%20b&at=1765\.25$/);
+  });
+
+  it('asks for detections, visitors, watchlist and erasure on the right routes', async () => {
+    const calls = fakeFetch([]);
+    const api = new HttpBackend('', 't');
+    await api.detections('CAM 1');
+    await api.visitors({ watch: true, q: 'V-1' });
+    await api.watchVisitor('V-00001', true, 'incident #4 confirmed');
+    await api.eraseVisitor('V-00001', 'customer asked');
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/cameras/CAM%201/detections',
+      '/api/faces?watch=true&q=V-1',
+      '/api/faces/V-00001/watch',
+      '/api/faces/V-00001/erase',
+    ]);
+    expect(JSON.parse(String(calls[2].init.body))).toEqual({ watch: true, reason: 'incident #4 confirmed' });
   });
 });
